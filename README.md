@@ -1,34 +1,39 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# HOSIM Blood Bank
 
-## About Laravel
+A blood bank project to test the brand new [Laravel for Rust](https://laravel.com/rust/docs) framework.
 
-Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+> [!WARNING]
+> This project is **not intended for production use**. It is an experimental project built for testing and exploring Laravel for Rust, which is still in beta.
 
-- [Simple, fast routing engine](https://laravel.com/rust/docs/routing).
-- Modern frontends in React or Vue with [Inertia](https://laravel.com/rust/docs/inertia).
-- Expressive [request validation](https://laravel.com/rust/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/rust/docs/session) and [cache](https://laravel.com/rust/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/rust/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/rust/docs/migrations).
-- [Robust background job processing](https://laravel.com/rust/docs/queues).
-- [Concurrent task management](https://laravel.com/rust/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/rust/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/rust/docs/broadcasting).
+## Tech Stack
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- **Backend**: Rust (`laravel-rust`), PostgreSQL, Redis
+- **Frontend**: Inertia v3, Vue 3, TypeScript, Tailwind CSS, Vite
 
-## Learning Laravel
+## Getting Started
 
-Laravel for Rust has extensive and thorough [documentation](https://laravel.com/rust/docs), making it a breeze to get started with the framework. If you're new to Laravel for Rust, start with the [installation guide](https://laravel.com/rust/docs/installation).
+1. Copy `.env.example` to `.env` and configure your database connection.
+2. Install frontend dependencies:
+   ```bash
+   npm install
+   ```
+3. Run database migrations:
+   ```bash
+   cargo run -- migrate
+   ```
+4. Start the development servers (backend, queue worker, and Vite):
+   ```bash
+   npm run dev
+   ```
 
-## Code of Conduct
+## Useful Commands
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-Please review [our security policy](https://github.com/laravel/rust/security/policy) on how to report security vulnerabilities.
+- **Run tests**: `cargo test`
+- **Lint & format Rust**: `cargo clippy --all-targets` / `cargo fmt`
+- **Typecheck frontend**: `npm run types:check`
+- **Lint & format frontend**: `npm run check` / `npm run check:fix`
+- **Build frontend assets**: `npm run build`
 
 ## License
 
-Laravel for Rust is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Open-sourced under the [MIT license](LICENSE.md).
