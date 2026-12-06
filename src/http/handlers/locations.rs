@@ -79,9 +79,11 @@ pub async fn store(Valid(input): Valid<LocationInput>) -> laravel::Result<Redire
 pub async fn show(Authenticated(user): Authenticated<User>, mut location: Location) -> laravel::Result<Page> {
     user.authorize(LocationPolicy::view, &location).await?;
 
-    location
-        .load(Location::storages.query(|query| query.order_by(Storage::name).order_by(Storage::id.desc())))
-        .await?;
+    if user.has_permission("storages.view").await? {
+        location
+            .load(Location::storages.query(|query| query.order_by(Storage::name).order_by(Storage::id.desc())))
+            .await?;
+    }
 
     Ok(inertia::render("locations/Show", props! { location }))
 }

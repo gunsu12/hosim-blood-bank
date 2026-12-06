@@ -14,6 +14,9 @@ export interface SharedProps extends PageProps {
     status: string | null;
     auth: {
         user: AuthUser | null;
+        roles: string[];
+        permissions: string[];
+        is_super_admin: boolean;
     };
 }
 
@@ -100,6 +103,50 @@ export interface StorageFilters {
     search: string | null;
     location_id: string | null;
     type: StorageType | null;
+}
+
+export interface Permission {
+    id: string;
+    name: string;
+    slug: string;
+    module: string;
+    description: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface Role {
+    id: string;
+    name: string;
+    slug: string;
+    description: string | null;
+    is_system: boolean;
+    created_at: string;
+    updated_at: string;
+    permissions_count?: number;
+    users_count?: number;
+    permissions?: Permission[];
+    users?: AuthUser[];
+}
+
+export interface RoleOption {
+    id: string;
+    name: string;
+    slug: string;
+    is_system: boolean;
+}
+
+export interface RoleFilters {
+    search: string | null;
+}
+
+export interface ManagedUser extends AuthUser {
+    roles?: Role[];
+}
+
+export interface UserFilters {
+    search: string | null;
+    role_id: string | null;
 }
 
 export interface PaginationLink {

@@ -1,7 +1,15 @@
 use app::actions::import_regions::{import_regions, parse_kodepos_sql, parse_wilayah_sql};
+use app::actions::seed_rbac::{assign_role_to_user, seed_rbac};
 use app::http::handlers::sessions;
-use app::models::{AdministrativeRegion, RegionLevel, User};
+use app::models::{AdministrativeRegion, RegionLevel, Role, User};
 use laravel::testing::prelude::*;
+
+async fn super_admin_user() -> laravel::Result<User> {
+    seed_rbac().await?;
+    let user = User::factory().create().await?;
+    assign_role_to_user(&user, Role::SUPER_ADMIN).await?;
+    Ok(user)
+}
 
 const SAMPLE_WILAYAH_SQL: &str = r#"
 INSERT INTO wilayah (kode, nama) VALUES
@@ -85,7 +93,7 @@ async fn guests_are_redirected_from_administrative_regions_endpoint(app: Applica
 
 #[laravel::test]
 async fn authenticated_users_can_query_provinces_children_and_search(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
     let postal_codes = parse_kodepos_sql(SAMPLE_KODEPOS_SQL);
     import_regions(parse_wilayah_sql(SAMPLE_WILAYAH_SQL, &postal_codes)).await?;
 

@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 import AppButton from '@/components/AppButton.vue';
 import AppSkeleton from '@/components/AppSkeleton.vue';
+import { useAuth } from '@/composables/useAuth';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { RegionHierarchy, Supplier } from '@/types';
 
@@ -11,6 +12,8 @@ const props = defineProps<{
     supplier: Supplier;
     region: RegionHierarchy;
 }>();
+
+const { can } = useAuth();
 
 const deleting = ref(false);
 const isLoadingPage = ref(false);
@@ -162,12 +165,15 @@ onUnmounted(() => {
 
                 <div class="flex flex-wrap items-center gap-3">
                     <Link
+                        v-if="can('suppliers.update')"
                         :href="`/suppliers/${supplier.uuid}/edit`"
                         class="inline-flex min-h-11 items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700"
                     >
                         Ubah Data
                     </Link>
-                    <AppButton type="button" variant="primary" @click="openDeleteDialog"> Hapus Data </AppButton>
+                    <AppButton v-if="can('suppliers.delete')" type="button" variant="primary" @click="openDeleteDialog">
+                        Hapus Data
+                    </AppButton>
                 </div>
             </div>
 

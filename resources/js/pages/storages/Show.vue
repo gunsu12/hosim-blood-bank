@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 import AppButton from '@/components/AppButton.vue';
 import AppSkeleton from '@/components/AppSkeleton.vue';
+import { useAuth } from '@/composables/useAuth';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { getStorageTypeMeta } from '@/lib/storageTypes';
 import type { Storage } from '@/types';
@@ -11,6 +12,8 @@ import type { Storage } from '@/types';
 const props = defineProps<{
     storage: Storage;
 }>();
+
+const { can } = useAuth();
 
 const deleting = ref(false);
 const isLoadingPage = ref(false);
@@ -139,12 +142,15 @@ onUnmounted(() => {
 
                 <div class="flex flex-wrap items-center gap-3">
                     <Link
+                        v-if="can('storages.update')"
                         :href="`/storages/${storage.id}/edit`"
                         class="inline-flex min-h-11 items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700"
                     >
                         Ubah Data
                     </Link>
-                    <AppButton type="button" variant="primary" @click="openDeleteDialog"> Hapus Data </AppButton>
+                    <AppButton v-if="can('storages.delete')" type="button" variant="primary" @click="openDeleteDialog">
+                        Hapus Data
+                    </AppButton>
                 </div>
             </div>
 
@@ -189,12 +195,15 @@ onUnmounted(() => {
                         <dt class="text-xs font-medium text-zinc-500">Lokasi Penempatan</dt>
                         <dd class="mt-0.5">
                             <Link
-                                v-if="storage.location"
+                                v-if="storage.location && can('locations.view')"
                                 :href="`/locations/${storage.location.id}`"
                                 class="font-medium text-sky-700 underline underline-offset-2 hover:text-sky-800"
                             >
                                 {{ storage.location.name }}
                             </Link>
+                            <span v-else-if="storage.location" class="font-medium text-zinc-900">{{
+                                storage.location.name
+                            }}</span>
                             <span v-else class="break-all font-mono text-xs text-zinc-700">{{
                                 storage.location_id
                             }}</span>

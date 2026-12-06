@@ -21,24 +21,24 @@ pub struct LocationPolicy;
 
 #[policy]
 impl LocationPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
+    pub async fn view_any(user: &User) -> laravel::Result<bool> {
+        user.has_permission("locations.view").await
     }
 
-    pub fn view(_user: &User, _location: &Location) -> bool {
-        true
+    pub async fn view(user: &User, _location: &Location) -> laravel::Result<bool> {
+        user.has_permission("locations.view").await
     }
 
-    pub fn create(_user: &User) -> bool {
-        true
+    pub async fn create(user: &User) -> laravel::Result<bool> {
+        user.has_permission("locations.create").await
     }
 
-    pub fn update(_user: &User, _location: &Location) -> bool {
-        true
+    pub async fn update(user: &User, _location: &Location) -> laravel::Result<bool> {
+        user.has_permission("locations.update").await
     }
 
-    pub fn delete(_user: &User, _location: &Location) -> bool {
-        true
+    pub async fn delete(user: &User, _location: &Location) -> laravel::Result<bool> {
+        user.has_permission("locations.delete").await
     }
 }
 

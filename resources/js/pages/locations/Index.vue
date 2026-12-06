@@ -4,6 +4,7 @@ import { onMounted, onUnmounted, ref, watch } from 'vue';
 
 import AppButton from '@/components/AppButton.vue';
 import AppSkeleton from '@/components/AppSkeleton.vue';
+import { useAuth } from '@/composables/useAuth';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { Location, LocationFilters, Paginated } from '@/types';
 
@@ -11,6 +12,8 @@ const props = defineProps<{
     locations: Paginated<Location>;
     filters: LocationFilters;
 }>();
+
+const { can } = useAuth();
 
 const searchQuery = ref(props.filters.search ?? '');
 const isLoadingList = ref(false);
@@ -175,6 +178,7 @@ onUnmounted(() => {
                     </search>
 
                     <Link
+                        v-if="can('locations.create')"
                         href="/locations/create"
                         class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
                     >
@@ -223,6 +227,7 @@ onUnmounted(() => {
                             Tampilkan Semua
                         </Link>
                         <Link
+                            v-if="can('locations.create')"
                             href="/locations/create"
                             class="inline-flex min-h-11 items-center justify-center rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
                         >
@@ -303,12 +308,14 @@ onUnmounted(() => {
                                             Detail
                                         </Link>
                                         <Link
+                                            v-if="can('locations.update')"
                                             :href="`/locations/${location.id}/edit`"
                                             class="inline-flex min-h-9 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-800 transition hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
                                         >
                                             Ubah
                                         </Link>
                                         <button
+                                            v-if="can('locations.delete')"
                                             type="button"
                                             class="inline-flex min-h-9 items-center justify-center rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
                                             @click="openDeleteDialog(location)"

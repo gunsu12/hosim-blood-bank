@@ -191,8 +191,9 @@ pub struct AdministrativeRegionPolicy;
 
 #[policy]
 impl AdministrativeRegionPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
+    pub async fn view_any(user: &User) -> laravel::Result<bool> {
+        user.has_any_permission(&["suppliers.view", "suppliers.create", "suppliers.update"])
+            .await
     }
 }
 

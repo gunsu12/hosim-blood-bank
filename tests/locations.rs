@@ -1,8 +1,16 @@
+use app::actions::seed_rbac::{assign_role_to_user, seed_rbac};
 use app::http::handlers::{locations, sessions};
-use app::models::{Location, LocationPolicy, Storage, StorageType, User};
+use app::models::{Location, LocationPolicy, Permission, Role, Storage, StorageType, User};
 use laravel::auth::Authorizable;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+
+async fn super_admin_user() -> laravel::Result<User> {
+    seed_rbac().await?;
+    let user = User::factory().create().await?;
+    assign_role_to_user(&user, Role::SUPER_ADMIN).await?;
+    Ok(user)
+}
 
 #[laravel::test]
 async fn guests_are_redirected_from_location_routes(app: Application) -> laravel::Result<()> {
@@ -34,7 +42,7 @@ async fn guests_are_redirected_from_location_routes(app: Application) -> laravel
 
 #[laravel::test]
 async fn users_can_list_and_search_locations_with_storage_counts(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
     let utama = create!(Location {
         name: "Ruang Utama Lt. 1",
         description: Some("Area penyimpanan darah komponen".to_owned()),
@@ -88,7 +96,7 @@ async fn users_can_list_and_search_locations_with_storage_counts(app: Applicatio
 
 #[laravel::test]
 async fn users_can_view_create_and_store_a_location(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
 
     app.get("/locations/create")
         .acting_as(&user)
@@ -134,7 +142,7 @@ async fn users_can_view_create_and_store_a_location(app: Application) -> laravel
 
 #[laravel::test]
 async fn storing_a_location_validates_input(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
 
     app.post("/locations")
         .from("/locations/create")
@@ -150,7 +158,7 @@ async fn storing_a_location_validates_input(app: Application) -> laravel::Result
 
 #[laravel::test]
 async fn users_can_view_a_location_detail_with_storages(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
     let location = create!(Location {
         name: "Ruang Crossmatch",
         description: Some("Dekat laboratorium uji silang".to_owned()),
@@ -181,7 +189,7 @@ async fn users_can_view_a_location_detail_with_storages(app: Application) -> lar
 
 #[laravel::test]
 async fn users_can_edit_and_update_a_location(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
     let location = Location::factory().create().await?;
 
     app.get(&route!(locations::edit, &location)?)
@@ -211,7 +219,7 @@ async fn users_can_edit_and_update_a_location(app: Application) -> laravel::Resu
 
 #[laravel::test]
 async fn deleting_a_location_respects_linked_storages(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
     let in_use = Location::factory().create().await?;
     create!(Storage::factory() { location: &in_use }).await?;
     let unused = Location::factory().create().await?;
@@ -236,14 +244,55 @@ async fn deleting_a_location_respects_linked_storages(app: Application) -> larav
 
 #[laravel::test]
 async fn policies_authorize_authenticated_users_for_location_abilities(_app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
+    let roleless = User::factory().create().await?;
     let location = Location::factory().minimal().create().await?;
+
+    assert!(!roleless.can(LocationPolicy::view_any, ()).await?);
+    assert!(!roleless.can(LocationPolicy::create, ()).await?);
+    assert!(!roleless.can(LocationPolicy::view, &location).await?);
+    assert!(!roleless.can(LocationPolicy::update, &location).await?);
+    assert!(!roleless.can(LocationPolicy::delete, &location).await?);
 
     assert!(user.can(LocationPolicy::view_any, ()).await?);
     assert!(user.can(LocationPolicy::create, ()).await?);
     assert!(user.can(LocationPolicy::view, &location).await?);
     assert!(user.can(LocationPolicy::update, &location).await?);
     assert!(user.can(LocationPolicy::delete, &location).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn location_show_omits_storages_when_user_lacks_storages_view(app: Application) -> laravel::Result<()> {
+    seed_rbac().await?;
+
+    let locations_only_role = create!(Role {
+        name: "Locations Only",
+        slug: "locations_only",
+        description: None::<String>,
+        is_system: false,
+    })
+    .await?;
+    let locations_view = Permission::query()
+        .filter(Permission::slug.eq("locations.view"))
+        .first_or_fail()
+        .await?;
+    locations_only_role.permissions().attach(&locations_view).await?;
+
+    let actor = User::factory().create().await?;
+    actor.roles().attach(&locations_only_role).await?;
+
+    let location = Location::factory().create().await?;
+    create!(Storage::factory() { location: &location }).await?;
+
+    app.get(&route!(locations::show, &location)?)
+        .acting_as(&actor)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("locations/Show")
+        .missing("location.storages");
 
     Ok(())
 }

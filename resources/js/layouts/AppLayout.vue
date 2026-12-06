@@ -2,6 +2,7 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
+import { useAuth } from '@/composables/useAuth';
 import type { AuthUser, SharedProps } from '@/types';
 
 const props = defineProps<{
@@ -15,6 +16,7 @@ type NavIcon =
     | 'building'
     | 'map-pin'
     | 'archive'
+    | 'shield'
     | 'droplet'
     | 'clipboard'
     | 'users'
@@ -27,6 +29,7 @@ interface NavItem {
     href?: string;
     icon: NavIcon;
     soon?: boolean;
+    permission?: string;
 }
 
 interface NavGroup {
@@ -42,9 +45,9 @@ const navGroups: NavGroup[] = [
     {
         label: 'Operasional Bank Darah',
         items: [
-            { label: 'Asal Darah', href: '/suppliers', icon: 'building' },
-            { label: 'Lokasi', href: '/locations', icon: 'map-pin' },
-            { label: 'Penyimpanan', href: '/storages', icon: 'archive' },
+            { label: 'Asal Darah', href: '/suppliers', icon: 'building', permission: 'suppliers.view' },
+            { label: 'Lokasi', href: '/locations', icon: 'map-pin', permission: 'locations.view' },
+            { label: 'Penyimpanan', href: '/storages', icon: 'archive', permission: 'storages.view' },
             { label: 'Stok Darah', icon: 'droplet', soon: true },
             { label: 'Permintaan Darah', icon: 'clipboard', soon: true },
             { label: 'Data Pendonor', icon: 'users', soon: true },
@@ -53,10 +56,26 @@ const navGroups: NavGroup[] = [
             { label: 'Laporan', icon: 'chart', soon: true },
         ],
     },
+    {
+        label: 'Pengaturan & Akses',
+        items: [
+            { label: 'Role & Hak Akses', href: '/roles', icon: 'shield', permission: 'roles.view' },
+            { label: 'Pengguna', href: '/users', icon: 'users', permission: 'users.view' },
+        ],
+    },
 ];
 
 const page = usePage<SharedProps>();
+const { can } = useAuth();
 const currentUser = computed(() => props.user ?? page.props.auth.user);
+const visibleNavGroups = computed(() =>
+    navGroups
+        .map((group) => ({
+            ...group,
+            items: group.items.filter((item) => !item.permission || can(item.permission)),
+        }))
+        .filter((group) => group.items.length > 0),
+);
 const sidebarCollapsed = ref(false);
 const drawerOpen = ref(false);
 
@@ -224,7 +243,7 @@ onUnmounted(() => {
                     </div>
 
                     <div class="min-h-0 flex-1 space-y-6 overflow-y-auto px-3 py-5">
-                        <div v-for="group in navGroups" :key="group.label">
+                        <div v-for="group in visibleNavGroups" :key="group.label">
                             <p class="px-3 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
                                 {{ group.label }}
                             </p>
@@ -290,6 +309,36 @@ onUnmounted(() => {
                                                 stroke-linecap="round"
                                                 stroke-linejoin="round"
                                                 d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z"
+                                            />
+                                        </svg>
+                                        <svg
+                                            v-else-if="item.icon === 'shield'"
+                                            aria-hidden="true"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="1.8"
+                                            class="size-5 shrink-0"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"
+                                            />
+                                        </svg>
+                                        <svg
+                                            v-else-if="item.icon === 'users'"
+                                            aria-hidden="true"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="1.8"
+                                            class="size-5 shrink-0"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z"
                                             />
                                         </svg>
                                         <svg
@@ -522,7 +571,7 @@ onUnmounted(() => {
             </div>
 
             <nav aria-label="Navigasi utama" class="min-h-0 flex-1 space-y-6 overflow-y-auto px-3 py-5">
-                <div v-for="group in navGroups" :key="group.label">
+                <div v-for="group in visibleNavGroups" :key="group.label">
                     <p
                         v-if="!sidebarCollapsed"
                         class="px-3 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
@@ -593,6 +642,36 @@ onUnmounted(() => {
                                         stroke-linecap="round"
                                         stroke-linejoin="round"
                                         d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z"
+                                    />
+                                </svg>
+                                <svg
+                                    v-else-if="item.icon === 'shield'"
+                                    aria-hidden="true"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    class="size-5 shrink-0"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"
+                                    />
+                                </svg>
+                                <svg
+                                    v-else-if="item.icon === 'users'"
+                                    aria-hidden="true"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    class="size-5 shrink-0"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z"
                                     />
                                 </svg>
                                 <svg

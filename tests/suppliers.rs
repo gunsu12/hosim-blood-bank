@@ -1,9 +1,17 @@
 use app::actions::import_regions::{import_regions, parse_kodepos_sql, parse_wilayah_sql};
+use app::actions::seed_rbac::{assign_role_to_user, seed_rbac};
 use app::http::handlers::{sessions, suppliers};
-use app::models::{AdministrativeRegionPolicy, Supplier, SupplierPolicy, User};
+use app::models::{AdministrativeRegionPolicy, Role, Supplier, SupplierPolicy, User};
 use laravel::auth::Authorizable;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+
+async fn super_admin_user() -> laravel::Result<User> {
+    seed_rbac().await?;
+    let user = User::factory().create().await?;
+    assign_role_to_user(&user, Role::SUPER_ADMIN).await?;
+    Ok(user)
+}
 
 const SAMPLE_REGIONS_SQL: &str = r#"
 ('31','DKI Jakarta'),
@@ -73,7 +81,7 @@ async fn guests_are_redirected_from_supplier_routes(app: Application) -> laravel
 
 #[laravel::test]
 async fn users_can_list_and_search_suppliers(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
     let jakarta = create!(Supplier::factory() {
         name: "UTD PMI Jakarta Pusat",
         location: "Senen, Senen, Kota Jakarta Pusat, DKI Jakarta",
@@ -134,7 +142,7 @@ async fn users_can_list_and_search_suppliers(app: Application) -> laravel::Resul
 #[laravel::test]
 async fn users_can_view_create_and_store_a_supplier(app: Application) -> laravel::Result<()> {
     seed_sample_regions().await?;
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
 
     app.get("/suppliers/create")
         .acting_as(&user)
@@ -201,7 +209,7 @@ async fn users_can_view_create_and_store_a_supplier(app: Application) -> laravel
 #[laravel::test]
 async fn users_can_store_a_supplier_with_only_required_fields(app: Application) -> laravel::Result<()> {
     seed_sample_regions().await?;
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
 
     app.post("/suppliers")
         .acting_as(&user)
@@ -257,7 +265,7 @@ async fn users_can_store_a_supplier_with_only_required_fields(app: Application) 
 #[laravel::test]
 async fn storing_a_supplier_validates_input_and_region_hierarchy(app: Application) -> laravel::Result<()> {
     seed_sample_regions().await?;
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
 
     app.post("/suppliers")
         .from("/suppliers/create")
@@ -326,7 +334,7 @@ async fn storing_a_supplier_validates_input_and_region_hierarchy(app: Applicatio
 #[laravel::test]
 async fn users_can_view_a_supplier_detail(app: Application) -> laravel::Result<()> {
     seed_sample_regions().await?;
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
     let supplier = create!(Supplier::factory() {
         province_code: Some("31".to_owned()),
         city_code: Some("3171".to_owned()),
@@ -358,7 +366,7 @@ async fn users_can_view_a_supplier_detail(app: Application) -> laravel::Result<(
 #[laravel::test]
 async fn users_can_edit_and_update_a_supplier(app: Application) -> laravel::Result<()> {
     seed_sample_regions().await?;
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
     let supplier = create!(Supplier::factory() {
         province_code: Some("31".to_owned()),
         city_code: Some("3171".to_owned()),
@@ -430,7 +438,7 @@ async fn users_can_edit_and_update_a_supplier(app: Application) -> laravel::Resu
 
 #[laravel::test]
 async fn users_can_delete_a_supplier(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
     let supplier = Supplier::factory().minimal().create().await?;
 
     app.delete(&route!(suppliers::destroy, &supplier)?)
@@ -448,7 +456,7 @@ async fn storing_a_supplier_rejects_malformed_contacts_and_out_of_range_coordina
     app: Application,
 ) -> laravel::Result<()> {
     seed_sample_regions().await?;
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
 
     app.post("/suppliers")
         .from("/suppliers/create")
@@ -512,8 +520,16 @@ async fn storing_a_supplier_rejects_malformed_contacts_and_out_of_range_coordina
 async fn policies_authorize_authenticated_users_for_supplier_and_region_abilities(
     _app: Application,
 ) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
+    let roleless = User::factory().create().await?;
     let supplier = Supplier::factory().minimal().create().await?;
+
+    assert!(!roleless.can(AdministrativeRegionPolicy::view_any, ()).await?);
+    assert!(!roleless.can(SupplierPolicy::view_any, ()).await?);
+    assert!(!roleless.can(SupplierPolicy::create, ()).await?);
+    assert!(!roleless.can(SupplierPolicy::view, &supplier).await?);
+    assert!(!roleless.can(SupplierPolicy::update, &supplier).await?);
+    assert!(!roleless.can(SupplierPolicy::delete, &supplier).await?);
 
     assert!(user.can(AdministrativeRegionPolicy::view_any, ()).await?);
     assert!(user.can(SupplierPolicy::view_any, ()).await?);

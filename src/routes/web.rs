@@ -4,7 +4,8 @@ use laravel::prelude::*;
 use laravel::routing::resource;
 
 use crate::http::handlers::{
-    administrative_regions, dashboard, locations, registered_users, sessions, storages, suppliers, welcome,
+    administrative_regions, dashboard, locations, registered_users, roles, sessions, storages, suppliers, users,
+    welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -24,6 +25,8 @@ pub fn routes(route: &mut Router) {
         resource!(suppliers);
         resource!(locations);
         resource!(storages);
+        resource!(roles);
+        resource!(users);
     });
 
     route

@@ -1,8 +1,16 @@
+use app::actions::seed_rbac::{assign_role_to_user, seed_rbac};
 use app::http::handlers::{sessions, storages};
-use app::models::{Location, Storage, StoragePolicy, StorageType, User};
+use app::models::{Location, Role, Storage, StoragePolicy, StorageType, User};
 use laravel::auth::Authorizable;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+
+async fn super_admin_user() -> laravel::Result<User> {
+    seed_rbac().await?;
+    let user = User::factory().create().await?;
+    assign_role_to_user(&user, Role::SUPER_ADMIN).await?;
+    Ok(user)
+}
 
 #[laravel::test]
 async fn guests_are_redirected_from_storage_routes(app: Application) -> laravel::Result<()> {
@@ -42,7 +50,7 @@ async fn guests_are_redirected_from_storage_routes(app: Application) -> laravel:
 
 #[laravel::test]
 async fn users_can_list_search_and_filter_storages(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
     let utama = create!(Location {
         name: "Ruang Utama",
         description: None::<String>,
@@ -119,7 +127,7 @@ async fn users_can_list_search_and_filter_storages(app: Application) -> laravel:
 
 #[laravel::test]
 async fn users_can_view_create_and_store_a_storage(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
     let location = Location::factory().create().await?;
     let location_id = location.id.to_string();
 
@@ -176,7 +184,7 @@ async fn users_can_view_create_and_store_a_storage(app: Application) -> laravel:
 
 #[laravel::test]
 async fn storing_a_storage_validates_input_location_and_type(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
 
     app.post("/storages")
         .from("/storages/create")
@@ -196,7 +204,7 @@ async fn storing_a_storage_validates_input_location_and_type(app: Application) -
 
 #[laravel::test]
 async fn users_can_view_a_storage_detail_with_location(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
     let location = create!(Location {
         name: "Ruang Plasma",
         description: Some("Lantai 2 Sayap Timur".to_owned()),
@@ -226,7 +234,7 @@ async fn users_can_view_a_storage_detail_with_location(app: Application) -> lara
 
 #[laravel::test]
 async fn users_can_edit_and_update_a_storage(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
     let first_location = Location::factory().create().await?;
     let second_location = Location::factory().create().await?;
     let storage = create!(Storage::factory() {
@@ -269,7 +277,7 @@ async fn users_can_edit_and_update_a_storage(app: Application) -> laravel::Resul
 
 #[laravel::test]
 async fn users_can_delete_a_storage(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
     let storage = Storage::factory().minimal().create().await?;
 
     app.delete(&route!(storages::destroy, &storage)?)
@@ -284,8 +292,15 @@ async fn users_can_delete_a_storage(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn policies_authorize_authenticated_users_for_storage_abilities(_app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = super_admin_user().await?;
+    let roleless = User::factory().create().await?;
     let storage = Storage::factory().minimal().create().await?;
+
+    assert!(!roleless.can(StoragePolicy::view_any, ()).await?);
+    assert!(!roleless.can(StoragePolicy::create, ()).await?);
+    assert!(!roleless.can(StoragePolicy::view, &storage).await?);
+    assert!(!roleless.can(StoragePolicy::update, &storage).await?);
+    assert!(!roleless.can(StoragePolicy::delete, &storage).await?);
 
     assert!(user.can(StoragePolicy::view_any, ()).await?);
     assert!(user.can(StoragePolicy::create, ()).await?);

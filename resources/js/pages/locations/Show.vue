@@ -4,6 +4,7 @@ import { onMounted, onUnmounted, ref } from 'vue';
 
 import AppButton from '@/components/AppButton.vue';
 import AppSkeleton from '@/components/AppSkeleton.vue';
+import { useAuth } from '@/composables/useAuth';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { getStorageTypeMeta } from '@/lib/storageTypes';
 import type { Location } from '@/types';
@@ -11,6 +12,8 @@ import type { Location } from '@/types';
 const props = defineProps<{
     location: Location;
 }>();
+
+const { can } = useAuth();
 
 const deleting = ref(false);
 const isLoadingPage = ref(false);
@@ -137,18 +140,22 @@ onUnmounted(() => {
 
                 <div class="flex flex-wrap items-center gap-3">
                     <Link
+                        v-if="can('storages.create')"
                         :href="`/storages/create?location_id=${location.id}`"
                         class="inline-flex min-h-11 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 px-4 py-2 text-sm font-medium text-sky-800 transition hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
                     >
                         Tambah Penyimpanan
                     </Link>
                     <Link
+                        v-if="can('locations.update')"
                         :href="`/locations/${location.id}/edit`"
                         class="inline-flex min-h-11 items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700"
                     >
                         Ubah Lokasi
                     </Link>
-                    <AppButton type="button" variant="primary" @click="openDeleteDialog"> Hapus Lokasi </AppButton>
+                    <AppButton v-if="can('locations.delete')" type="button" variant="primary" @click="openDeleteDialog">
+                        Hapus Lokasi
+                    </AppButton>
                 </div>
             </div>
 
@@ -165,7 +172,7 @@ onUnmounted(() => {
             </div>
 
             <template v-else>
-                <section class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
+                <section v-if="can('storages.view')" class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
                     <h2 class="border-b border-zinc-200 pb-3 text-base font-semibold text-zinc-900">
                         Informasi Lokasi
                     </h2>
@@ -174,7 +181,7 @@ onUnmounted(() => {
                             <dt class="text-xs font-medium text-zinc-500">UUID Lokasi</dt>
                             <dd class="mt-0.5 break-all font-mono text-xs text-zinc-800">{{ location.id }}</dd>
                         </div>
-                        <div>
+                        <div v-if="can('storages.view')">
                             <dt class="text-xs font-medium text-zinc-500">Jumlah Unit Penyimpanan</dt>
                             <dd class="mt-0.5 font-medium text-zinc-900">
                                 {{ location.storages?.length ?? 0 }} unit terdaftar
@@ -201,7 +208,7 @@ onUnmounted(() => {
                     </dl>
                 </section>
 
-                <section class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
+                <section v-if="can('storages.view')" class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
                     <div
                         class="flex flex-col gap-2 border-b border-zinc-200 pb-3 sm:flex-row sm:items-center sm:justify-between"
                     >
@@ -221,7 +228,7 @@ onUnmounted(() => {
                         class="mt-4 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 px-6 py-8 text-center"
                     >
                         <p class="text-sm font-medium text-zinc-800">Belum ada unit penyimpanan di lokasi ini.</p>
-                        <div class="mt-4">
+                        <div v-if="can('storages.create')" class="mt-4">
                             <Link
                                 :href="`/storages/create?location_id=${location.id}`"
                                 class="inline-flex min-h-11 items-center justify-center rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"

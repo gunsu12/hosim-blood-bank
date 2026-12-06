@@ -1,4 +1,5 @@
 mod inspire;
+mod rbac;
 mod regions;
 
 use laravel::schedule::{self, Schedule};

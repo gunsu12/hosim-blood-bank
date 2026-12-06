@@ -37,24 +37,24 @@ pub struct SupplierPolicy;
 
 #[policy]
 impl SupplierPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
+    pub async fn view_any(user: &User) -> laravel::Result<bool> {
+        user.has_permission("suppliers.view").await
     }
 
-    pub fn view(_user: &User, _supplier: &Supplier) -> bool {
-        true
+    pub async fn view(user: &User, _supplier: &Supplier) -> laravel::Result<bool> {
+        user.has_permission("suppliers.view").await
     }
 
-    pub fn create(_user: &User) -> bool {
-        true
+    pub async fn create(user: &User) -> laravel::Result<bool> {
+        user.has_permission("suppliers.create").await
     }
 
-    pub fn update(_user: &User, _supplier: &Supplier) -> bool {
-        true
+    pub async fn update(user: &User, _supplier: &Supplier) -> laravel::Result<bool> {
+        user.has_permission("suppliers.update").await
     }
 
-    pub fn delete(_user: &User, _supplier: &Supplier) -> bool {
-        true
+    pub async fn delete(user: &User, _supplier: &Supplier) -> laravel::Result<bool> {
+        user.has_permission("suppliers.delete").await
     }
 }
 
