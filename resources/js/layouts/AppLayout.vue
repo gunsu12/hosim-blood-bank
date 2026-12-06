@@ -10,7 +10,17 @@ const props = defineProps<{
     subtitle?: string;
 }>();
 
-type NavIcon = 'dashboard' | 'building' | 'droplet' | 'clipboard' | 'users' | 'flask' | 'truck' | 'chart';
+type NavIcon =
+    | 'dashboard'
+    | 'building'
+    | 'map-pin'
+    | 'archive'
+    | 'droplet'
+    | 'clipboard'
+    | 'users'
+    | 'flask'
+    | 'truck'
+    | 'chart';
 
 interface NavItem {
     label: string;
@@ -33,6 +43,8 @@ const navGroups: NavGroup[] = [
         label: 'Operasional Bank Darah',
         items: [
             { label: 'Asal Darah', href: '/suppliers', icon: 'building' },
+            { label: 'Lokasi', href: '/locations', icon: 'map-pin' },
+            { label: 'Penyimpanan', href: '/storages', icon: 'archive' },
             { label: 'Stok Darah', icon: 'droplet', soon: true },
             { label: 'Permintaan Darah', icon: 'clipboard', soon: true },
             { label: 'Data Pendonor', icon: 'users', soon: true },
@@ -243,6 +255,41 @@ onUnmounted(() => {
                                                 stroke-linecap="round"
                                                 stroke-linejoin="round"
                                                 d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z"
+                                            />
+                                        </svg>
+                                        <svg
+                                            v-else-if="item.icon === 'map-pin'"
+                                            aria-hidden="true"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="1.8"
+                                            class="size-5 shrink-0"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+                                            />
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z"
+                                            />
+                                        </svg>
+                                        <svg
+                                            v-else-if="item.icon === 'archive'"
+                                            aria-hidden="true"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="1.8"
+                                            class="size-5 shrink-0"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z"
                                             />
                                         </svg>
                                         <svg
@@ -514,6 +561,41 @@ onUnmounted(() => {
                                     />
                                 </svg>
                                 <svg
+                                    v-else-if="item.icon === 'map-pin'"
+                                    aria-hidden="true"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    class="size-5 shrink-0"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+                                    />
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z"
+                                    />
+                                </svg>
+                                <svg
+                                    v-else-if="item.icon === 'archive'"
+                                    aria-hidden="true"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    class="size-5 shrink-0"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z"
+                                    />
+                                </svg>
+                                <svg
                                     v-else
                                     aria-hidden="true"
                                     viewBox="0 0 24 24"
@@ -750,6 +832,14 @@ onUnmounted(() => {
                     class="mx-auto mb-6 max-w-6xl rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900 shadow-xs"
                 >
                     {{ page.flash.toast }}
+                </div>
+                <div
+                    v-if="typeof page.flash?.error === 'string'"
+                    role="alert"
+                    aria-live="assertive"
+                    class="mx-auto mb-6 max-w-6xl rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-900 shadow-xs"
+                >
+                    {{ page.flash.error }}
                 </div>
                 <slot />
             </main>

@@ -3,7 +3,9 @@ use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 use laravel::routing::resource;
 
-use crate::http::handlers::{administrative_regions, dashboard, registered_users, sessions, suppliers, welcome};
+use crate::http::handlers::{
+    administrative_regions, dashboard, locations, registered_users, sessions, storages, suppliers, welcome,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -20,6 +22,8 @@ pub fn routes(route: &mut Router) {
         route.post("/logout", sessions::destroy);
         route.get("/administrative-regions", administrative_regions::index);
         resource!(suppliers);
+        resource!(locations);
+        resource!(storages);
     });
 
     route

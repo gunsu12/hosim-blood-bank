@@ -64,6 +64,44 @@ export interface SupplierFilters {
     search: string | null;
 }
 
+export interface LocationOption {
+    id: string;
+    name: string;
+}
+
+export interface Location {
+    id: string;
+    name: string;
+    description: string | null;
+    created_at: string;
+    updated_at: string;
+    storages_count?: number;
+    storages?: Storage[];
+}
+
+export interface LocationFilters {
+    search: string | null;
+}
+
+export type StorageType = 'chiller' | 'cool_box' | 'freezer' | 'platelet_agitator' | 'other';
+
+export interface Storage {
+    id: string;
+    location_id: string;
+    name: string;
+    description: string | null;
+    type: StorageType;
+    created_at: string;
+    updated_at: string;
+    location?: Location;
+}
+
+export interface StorageFilters {
+    search: string | null;
+    location_id: string | null;
+    type: StorageType | null;
+}
+
 export interface PaginationLink {
     url: string | null;
     label: string;
