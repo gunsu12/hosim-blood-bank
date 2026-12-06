@@ -1,8 +1,9 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
+use laravel::routing::resource;
 
-use crate::http::handlers::{dashboard, registered_users, sessions, welcome};
+use crate::http::handlers::{administrative_regions, dashboard, registered_users, sessions, suppliers, welcome};
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -17,6 +18,8 @@ pub fn routes(route: &mut Router) {
     route.middleware(Authenticate).group(|route| {
         route.get("/dashboard", dashboard::show);
         route.post("/logout", sessions::destroy);
+        route.get("/administrative-regions", administrative_regions::index);
+        resource!(suppliers);
     });
 
     route

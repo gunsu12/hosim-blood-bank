@@ -16,3 +16,73 @@ export interface SharedProps extends PageProps {
         user: AuthUser | null;
     };
 }
+
+export type RegionLevel = 'province' | 'city' | 'district' | 'village';
+
+export interface AdministrativeRegionOption {
+    code: string;
+    kemendagri_code: string;
+    parent_code: string | null;
+    level: RegionLevel;
+    name: string;
+    postal_code: string | null;
+}
+
+export interface RegionHierarchy {
+    province: AdministrativeRegionOption | null;
+    city: AdministrativeRegionOption | null;
+    district: AdministrativeRegionOption | null;
+    village: AdministrativeRegionOption | null;
+}
+
+export interface Supplier {
+    uuid: string;
+    name: string;
+    location: string;
+    province_code: string | null;
+    city_code: string | null;
+    district_code: string | null;
+    village_code: string | null;
+    postal_code: string | null;
+    rt: string | null;
+    rw: string | null;
+    call_center: string | null;
+    whatsapp: string | null;
+    email: string | null;
+    website: string | null;
+    latitude: string | null;
+    longitude: string | null;
+    addresses: string;
+    contact_person: string | null;
+    is_active: boolean;
+    pks_number: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface SupplierFilters {
+    search: string | null;
+}
+
+export interface PaginationLink {
+    url: string | null;
+    label: string;
+    page?: number | null;
+    active: boolean;
+}
+
+export interface Paginated<T> {
+    current_page: number;
+    data: T[];
+    first_page_url: string;
+    from: number | null;
+    last_page: number;
+    last_page_url: string;
+    links: PaginationLink[];
+    next_page_url: string | null;
+    path: string;
+    per_page: number;
+    prev_page_url: string | null;
+    to: number | null;
+    total: number;
+}

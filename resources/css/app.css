@@ -100,3 +100,135 @@
     inset-block-start: 0;
     z-index: 1;
 }
+
+dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+    background: rgb(9 9 11 / 0.5);
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+select:user-invalid {
+    border-color: rgb(220 38 38);
+}
+
+.skeleton-shimmer {
+    position: relative;
+    overflow: hidden;
+    background-color: rgb(228 228 231 / 0.85);
+}
+
+.skeleton-shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.65) 50%, transparent 100%);
+    animation: skeleton-sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-sweep {
+    100% {
+        transform: translateX(100%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .skeleton-shimmer::after {
+        display: none;
+        animation: none;
+    }
+}
+
+.supplier-table {
+    --label-location: 'Lokasi';
+    --label-status: 'Status & PKS';
+    --label-contact: 'Kontak';
+    --label-digital: 'Email & Situs';
+}
+
+@container (width < 42rem) {
+    .supplier-table,
+    .supplier-table thead,
+    .supplier-table tbody,
+    .supplier-table tr,
+    .supplier-table th,
+    .supplier-table td {
+        display: block;
+    }
+
+    .supplier-table {
+        min-width: 0;
+    }
+
+    .supplier-table thead {
+        display: none;
+    }
+
+    .supplier-table tbody tr {
+        margin-block-end: 1rem;
+        border: 1px solid rgb(228 228 231);
+        border-radius: 0.75rem;
+        background: rgb(255 255 255);
+        overflow: hidden;
+    }
+
+    .supplier-table tbody tr:last-child {
+        margin-block-end: 0;
+    }
+
+    .supplier-table tbody th {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+        border-bottom: 1px solid rgb(228 228 231);
+        background: rgb(250 250 250);
+    }
+
+    .supplier-table tbody td {
+        border-bottom: 1px solid rgb(244 244 245);
+    }
+
+    .supplier-table tbody td:last-child {
+        border-bottom: 0;
+    }
+
+    .supplier-table tbody td:nth-of-type(1)::before {
+        content: var(--label-location) ': ';
+        display: block;
+        margin-bottom: 0.25rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: rgb(113 113 122);
+    }
+
+    .supplier-table tbody td:nth-of-type(2)::before {
+        content: var(--label-status) ': ';
+        display: block;
+        margin-bottom: 0.25rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: rgb(113 113 122);
+    }
+
+    .supplier-table tbody td:nth-of-type(3)::before {
+        content: var(--label-contact) ': ';
+        display: block;
+        margin-bottom: 0.25rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: rgb(113 113 122);
+    }
+
+    .supplier-table tbody td:nth-of-type(4)::before {
+        content: var(--label-digital) ': ';
+        display: block;
+        margin-bottom: 0.25rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: rgb(113 113 122);
+    }
+}

@@ -5,12 +5,12 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import type { AuthUser, SharedProps } from '@/types';
 
 const props = defineProps<{
-    user: AuthUser;
+    user?: AuthUser;
     title: string;
     subtitle?: string;
 }>();
 
-type NavIcon = 'dashboard' | 'droplet' | 'clipboard' | 'users' | 'flask' | 'truck' | 'chart';
+type NavIcon = 'dashboard' | 'building' | 'droplet' | 'clipboard' | 'users' | 'flask' | 'truck' | 'chart';
 
 interface NavItem {
     label: string;
@@ -32,6 +32,7 @@ const navGroups: NavGroup[] = [
     {
         label: 'Operasional Bank Darah',
         items: [
+            { label: 'Asal Darah', href: '/suppliers', icon: 'building' },
             { label: 'Stok Darah', icon: 'droplet', soon: true },
             { label: 'Permintaan Darah', icon: 'clipboard', soon: true },
             { label: 'Data Pendonor', icon: 'users', soon: true },
@@ -43,6 +44,7 @@ const navGroups: NavGroup[] = [
 ];
 
 const page = usePage<SharedProps>();
+const currentUser = computed(() => props.user ?? page.props.auth.user);
 const sidebarCollapsed = ref(false);
 const drawerOpen = ref(false);
 
@@ -51,7 +53,7 @@ const scrollerRef = ref<HTMLDivElement | null>(null);
 const sheetRef = ref<HTMLElement | null>(null);
 
 const userInitials = computed(() => {
-    const parts = props.user.name.trim().split(/\s+/).filter(Boolean);
+    const parts = (currentUser.value?.name ?? '').trim().split(/\s+/).filter(Boolean);
     if (parts.length === 0) return 'BD';
     if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
     return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
@@ -229,6 +231,7 @@ onUnmounted(() => {
                                         @click="closeDrawer"
                                     >
                                         <svg
+                                            v-if="item.icon === 'dashboard'"
                                             aria-hidden="true"
                                             viewBox="0 0 24 24"
                                             fill="none"
@@ -240,6 +243,21 @@ onUnmounted(() => {
                                                 stroke-linecap="round"
                                                 stroke-linejoin="round"
                                                 d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z"
+                                            />
+                                        </svg>
+                                        <svg
+                                            v-else
+                                            aria-hidden="true"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="1.8"
+                                            class="size-5 shrink-0"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21"
                                             />
                                         </svg>
                                         <span class="truncate">{{ item.label }}</span>
@@ -365,8 +383,8 @@ onUnmounted(() => {
                                 {{ userInitials }}
                             </span>
                             <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-medium text-zinc-900">{{ user.name }}</p>
-                                <p class="truncate text-xs text-zinc-600">{{ user.email }}</p>
+                                <p class="truncate text-sm font-medium text-zinc-900">{{ currentUser?.name }}</p>
+                                <p class="truncate text-xs text-zinc-600">{{ currentUser?.email }}</p>
                             </div>
                         </div>
                         <Link
@@ -481,6 +499,7 @@ onUnmounted(() => {
                                 ]"
                             >
                                 <svg
+                                    v-if="item.icon === 'dashboard'"
                                     aria-hidden="true"
                                     viewBox="0 0 24 24"
                                     fill="none"
@@ -492,6 +511,21 @@ onUnmounted(() => {
                                         stroke-linecap="round"
                                         stroke-linejoin="round"
                                         d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z"
+                                    />
+                                </svg>
+                                <svg
+                                    v-else
+                                    aria-hidden="true"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    class="size-5 shrink-0"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21"
                                     />
                                 </svg>
                                 <span v-if="!sidebarCollapsed" class="truncate">{{ item.label }}</span>
@@ -612,14 +646,16 @@ onUnmounted(() => {
                 <div class="flex items-center gap-3 px-1" :class="sidebarCollapsed ? 'justify-center' : ''">
                     <span
                         class="flex size-9 shrink-0 items-center justify-center rounded-full bg-red-100 text-xs font-semibold text-red-700"
-                        :title="sidebarCollapsed ? `${user.name} (${user.email})` : undefined"
+                        :title="
+                            sidebarCollapsed && currentUser ? `${currentUser.name} (${currentUser.email})` : undefined
+                        "
                         aria-hidden="true"
                     >
                         {{ userInitials }}
                     </span>
                     <div v-if="!sidebarCollapsed" class="min-w-0 flex-1">
-                        <p class="truncate text-sm font-medium text-zinc-900">{{ user.name }}</p>
-                        <p class="truncate text-xs text-zinc-600">{{ user.email }}</p>
+                        <p class="truncate text-sm font-medium text-zinc-900">{{ currentUser?.name }}</p>
+                        <p class="truncate text-xs text-zinc-600">{{ currentUser?.email }}</p>
                     </div>
                 </div>
                 <Link
@@ -698,13 +734,23 @@ onUnmounted(() => {
                             >
                                 {{ userInitials }}
                             </span>
-                            <span class="max-w-40 truncate text-sm font-medium text-zinc-800">{{ user.name }}</span>
+                            <span class="max-w-40 truncate text-sm font-medium text-zinc-800">{{
+                                currentUser?.name
+                            }}</span>
                         </div>
                     </div>
                 </div>
             </header>
 
             <main class="flex-1 p-4 sm:p-6 lg:p-8">
+                <div
+                    v-if="typeof page.flash?.toast === 'string'"
+                    role="status"
+                    aria-live="polite"
+                    class="mx-auto mb-6 max-w-6xl rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900 shadow-xs"
+                >
+                    {{ page.flash.toast }}
+                </div>
                 <slot />
             </main>
         </div>
