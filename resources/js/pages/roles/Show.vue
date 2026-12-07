@@ -16,6 +16,10 @@ const MODULE_LABELS: Record<string, string> = {
     suppliers: 'Asal Darah',
     locations: 'Lokasi',
     storages: 'Penyimpanan',
+    blood_components: 'Komponen Darah',
+    blood_receipts: 'Penerimaan Darah',
+    blood_units: 'Stok Darah',
+    settings: 'Pengaturan Sistem',
     roles: 'Role & Hak Akses',
     users: 'Manajemen Pengguna',
 };

@@ -6,8 +6,13 @@ import AppButton from '@/components/AppButton.vue';
 import AppSkeleton from '@/components/AppSkeleton.vue';
 import { useAuth } from '@/composables/useAuth';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { getStorageTypeMeta, STORAGE_TYPE_OPTIONS } from '@/lib/storageTypes';
-import type { LocationOption, Paginated, Storage, StorageFilters, StorageType } from '@/types';
+import {
+    getStorageStatusMeta,
+    getStorageTypeMeta,
+    STORAGE_STATUS_OPTIONS,
+    STORAGE_TYPE_OPTIONS,
+} from '@/lib/storageTypes';
+import type { LocationOption, Paginated, Storage, StorageFilters, StorageStatus, StorageType } from '@/types';
 
 const props = defineProps<{
     storages: Paginated<Storage>;
@@ -20,13 +25,14 @@ const { can } = useAuth();
 const searchQuery = ref(props.filters.search ?? '');
 const locationFilter = ref<string>(props.filters.location_id ?? '');
 const typeFilter = ref<StorageType | ''>(props.filters.type ?? '');
+const statusFilter = ref<StorageStatus | ''>(props.filters.status ?? '');
 const isLoadingList = ref(false);
 const pendingDelete = ref<Storage | null>(null);
 const deleting = ref(false);
 const deleteDialogRef = ref<HTMLDialogElement | null>(null);
 
 const hasActiveFilter = computed(() =>
-    Boolean(props.filters.search || props.filters.location_id || props.filters.type),
+    Boolean(props.filters.search || props.filters.location_id || props.filters.type || props.filters.status),
 );
 
 watch(
@@ -35,6 +41,7 @@ watch(
         searchQuery.value = value.search ?? '';
         locationFilter.value = value.location_id ?? '';
         typeFilter.value = value.type ?? '';
+        statusFilter.value = value.status ?? '';
     },
     { deep: true },
 );
@@ -45,6 +52,7 @@ function submitFilters() {
     if (trimmed) query.search = trimmed;
     if (locationFilter.value) query.location_id = locationFilter.value;
     if (typeFilter.value) query.type = typeFilter.value;
+    if (statusFilter.value) query.status = statusFilter.value;
 
     router.get('/storages', query, {
         preserveState: true,
@@ -220,6 +228,25 @@ onUnmounted(() => {
                                 </select>
                             </div>
 
+                            <div class="lg:w-44">
+                                <label for="storage-filter-status" class="sr-only">Filter status alat</label>
+                                <select
+                                    id="storage-filter-status"
+                                    v-model="statusFilter"
+                                    name="status"
+                                    class="block min-h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                                >
+                                    <option value="">Semua Status</option>
+                                    <option
+                                        v-for="option in STORAGE_STATUS_OPTIONS"
+                                        :key="option.value"
+                                        :value="option.value"
+                                    >
+                                        {{ option.label }}
+                                    </option>
+                                </select>
+                            </div>
+
                             <div class="flex items-center gap-2">
                                 <AppButton type="submit" variant="secondary" :loading="isLoadingList"
                                     >Terapkan</AppButton
@@ -310,7 +337,8 @@ onUnmounted(() => {
                         >
                             <tr>
                                 <th scope="col" class="px-4 py-3">Unit Penyimpanan</th>
-                                <th scope="col" class="px-4 py-3">Tipe</th>
+                                <th scope="col" class="px-4 py-3">Tipe &amp; Suhu Target</th>
+                                <th scope="col" class="px-4 py-3">Kapasitas &amp; Status</th>
                                 <th scope="col" class="px-4 py-3">Lokasi</th>
                                 <th scope="col" class="px-4 py-3 text-right">Aksi</th>
                             </tr>
@@ -323,6 +351,9 @@ onUnmounted(() => {
                                 </th>
                                 <td class="px-4 py-3.5 align-top">
                                     <AppSkeleton class="h-6 w-32 rounded-full" />
+                                </td>
+                                <td class="px-4 py-3.5 align-top">
+                                    <AppSkeleton class="h-6 w-24 rounded-full" />
                                 </td>
                                 <td class="px-4 py-3.5 align-top">
                                     <AppSkeleton class="h-4 w-36" />
@@ -339,12 +370,20 @@ onUnmounted(() => {
                         <tbody v-else class="divide-y divide-zinc-200">
                             <tr v-for="storage in storages.data" :key="storage.id" class="hover:bg-zinc-50/70">
                                 <th scope="row" class="px-4 py-3.5 align-top font-semibold text-zinc-900">
-                                    <Link
-                                        :href="`/storages/${storage.id}`"
-                                        class="text-zinc-900 underline-offset-4 hover:text-red-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                                    >
-                                        {{ storage.name }}
-                                    </Link>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <Link
+                                            :href="`/storages/${storage.id}`"
+                                            class="text-zinc-900 underline-offset-4 hover:text-red-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                                        >
+                                            {{ storage.name }}
+                                        </Link>
+                                        <span
+                                            v-if="storage.code"
+                                            class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-zinc-700"
+                                        >
+                                            {{ storage.code }}
+                                        </span>
+                                    </div>
                                     <p
                                         v-if="storage.description"
                                         class="mt-0.5 line-clamp-2 max-w-sm text-xs font-normal text-zinc-600"
@@ -359,6 +398,28 @@ onUnmounted(() => {
                                     >
                                         {{ getStorageTypeMeta(storage.type).label }}
                                     </span>
+                                    <p
+                                        v-if="storage.min_temp_c !== null && storage.max_temp_c !== null"
+                                        class="mt-1 font-mono text-xs text-zinc-600"
+                                    >
+                                        {{ storage.min_temp_c }}°C s.d. {{ storage.max_temp_c }}°C
+                                    </p>
+                                </td>
+                                <td class="px-4 py-3.5 align-top text-zinc-700">
+                                    <span
+                                        class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium"
+                                        :class="getStorageStatusMeta(storage.status).badgeClass"
+                                    >
+                                        <span
+                                            class="size-1.5 rounded-full"
+                                            :class="getStorageStatusMeta(storage.status).dotClass"
+                                            aria-hidden="true"
+                                        />
+                                        {{ getStorageStatusMeta(storage.status).label }}
+                                    </span>
+                                    <p v-if="storage.capacity" class="mt-1 text-xs text-zinc-600">
+                                        Maks {{ storage.capacity }} kantong
+                                    </p>
                                 </td>
                                 <td class="px-4 py-3.5 align-top text-zinc-700">
                                     <Link

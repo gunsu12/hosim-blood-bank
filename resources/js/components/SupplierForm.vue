@@ -5,7 +5,8 @@ import { computed, ref } from 'vue';
 import AppButton from '@/components/AppButton.vue';
 import AppSkeleton from '@/components/AppSkeleton.vue';
 import RegionSelector, { type RegionErrorField } from '@/components/RegionSelector.vue';
-import type { AdministrativeRegionOption, Supplier } from '@/types';
+import { SUPPLIER_TYPE_OPTIONS } from '@/lib/supplierTypes';
+import type { AdministrativeRegionOption, Supplier, SupplierType } from '@/types';
 
 const props = withDefaults(
     defineProps<{
@@ -27,10 +28,48 @@ const props = withDefaults(
     },
 );
 
-const form = useForm({
+const form = useForm<{
+    name: string;
+    facility_code: string;
+    supplier_type: SupplierType;
+    is_active: boolean;
+    pks_number: string;
+    pks_valid_until: string;
+    default_retention_days: string;
+    default_return_before_expiry_days: string;
+    return_policy_notes: string;
+    province_code: string;
+    city_code: string;
+    district_code: string;
+    village_code: string;
+    postal_code: string;
+    rt: string;
+    rw: string;
+    addresses: string;
+    contact_person: string;
+    call_center: string;
+    whatsapp: string;
+    email: string;
+    website: string;
+    latitude: string;
+    longitude: string;
+}>({
     name: props.supplier?.name ?? '',
+    facility_code: props.supplier?.facility_code ?? '',
+    supplier_type: props.supplier?.supplier_type ?? 'utd_pmi',
     is_active: props.supplier?.is_active ?? true,
     pks_number: props.supplier?.pks_number ?? '',
+    pks_valid_until: props.supplier?.pks_valid_until ?? '',
+    default_retention_days:
+        props.supplier?.default_retention_days !== null && props.supplier?.default_retention_days !== undefined
+            ? String(props.supplier.default_retention_days)
+            : '',
+    default_return_before_expiry_days:
+        props.supplier?.default_return_before_expiry_days !== null &&
+        props.supplier?.default_return_before_expiry_days !== undefined
+            ? String(props.supplier.default_return_before_expiry_days)
+            : '',
+    return_policy_notes: props.supplier?.return_policy_notes ?? '',
     province_code: props.supplier?.province_code ?? '',
     city_code: props.supplier?.city_code ?? '',
     district_code: props.supplier?.district_code ?? '',
@@ -49,7 +88,12 @@ const form = useForm({
 });
 
 const nameInput = ref<HTMLInputElement | null>(null);
+const facilityCodeInput = ref<HTMLInputElement | null>(null);
 const pksNumberInput = ref<HTMLInputElement | null>(null);
+const pksValidUntilInput = ref<HTMLInputElement | null>(null);
+const defaultRetentionDaysInput = ref<HTMLInputElement | null>(null);
+const defaultReturnBeforeExpiryInput = ref<HTMLInputElement | null>(null);
+const returnPolicyNotesInput = ref<HTMLTextAreaElement | null>(null);
 const regionSelectorRef = ref<InstanceType<typeof RegionSelector> | null>(null);
 const addressesInput = ref<HTMLTextAreaElement | null>(null);
 const contactPersonInput = ref<HTMLInputElement | null>(null);
@@ -74,8 +118,18 @@ const regionErrors = computed<Partial<Record<RegionErrorField, string>>>(() => (
 function focusFirstError(errors: Record<string, string>) {
     if (errors.name) {
         nameInput.value?.focus();
+    } else if (errors.facility_code) {
+        facilityCodeInput.value?.focus();
     } else if (errors.pks_number) {
         pksNumberInput.value?.focus();
+    } else if (errors.pks_valid_until) {
+        pksValidUntilInput.value?.focus();
+    } else if (errors.default_retention_days) {
+        defaultRetentionDaysInput.value?.focus();
+    } else if (errors.default_return_before_expiry_days) {
+        defaultReturnBeforeExpiryInput.value?.focus();
+    } else if (errors.return_policy_notes) {
+        returnPolicyNotesInput.value?.focus();
     } else if (errors.province_code) {
         regionSelectorRef.value?.focusField('province_code');
     } else if (errors.city_code) {
@@ -112,13 +166,14 @@ function focusFirstError(errors: Record<string, string>) {
 function onStatusChange() {
     form.clearErrors('is_active');
     if (!form.is_active) {
-        form.clearErrors('pks_number');
+        form.clearErrors('pks_number', 'pks_valid_until');
     }
 }
 
 function submit() {
     if (!form.is_active) {
         form.pks_number = '';
+        form.pks_valid_until = '';
     }
 
     const options = {
@@ -208,6 +263,63 @@ function submit() {
                     </svg>
                     <span>{{ form.errors.name }}</span>
                 </p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div>
+                    <label for="supplier_type" class="mb-1.5 block text-sm font-medium text-zinc-900">
+                        Jenis Penyedia <span aria-hidden="true" class="text-red-600">*</span>
+                    </label>
+                    <select
+                        id="supplier_type"
+                        v-model="form.supplier_type"
+                        name="supplier_type"
+                        required
+                        class="block min-h-12 w-full rounded-lg border border-zinc-400 bg-white px-3.5 py-2.5 text-base text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                        @change="form.clearErrors('supplier_type')"
+                    >
+                        <option v-for="option in SUPPLIER_TYPE_OPTIONS" :key="option.value" :value="option.value">
+                            {{ option.label }}
+                        </option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="facility_code" class="mb-1.5 block text-sm font-medium text-zinc-900">
+                        Kode Fasilitas / FIN (ISBT 128)
+                    </label>
+                    <input
+                        id="facility_code"
+                        ref="facilityCodeInput"
+                        v-model="form.facility_code"
+                        name="facility_code"
+                        type="text"
+                        spellcheck="false"
+                        autocapitalize="characters"
+                        autocorrect="off"
+                        enterkeyhint="next"
+                        maxlength="32"
+                        :aria-invalid="Boolean(form.errors.facility_code)"
+                        :aria-describedby="
+                            form.errors.facility_code ? 'facility-code-help facility-code-error' : 'facility-code-help'
+                        "
+                        class="block min-h-12 w-full rounded-lg border bg-white px-3.5 py-2.5 font-mono text-base text-zinc-900 uppercase placeholder:font-sans placeholder:normal-case placeholder:text-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                        :class="form.errors.facility_code ? 'border-red-600' : 'border-zinc-400'"
+                        placeholder="Contoh: W3601 atau UTD-JKT01"
+                        @input="form.clearErrors('facility_code')"
+                    />
+                    <p id="facility-code-help" class="mt-1.5 text-xs text-zinc-600">
+                        Opsional. Kode unik fasilitas UTD (huruf kapital, angka, tanda hubung, atau garis bawah).
+                    </p>
+                    <p
+                        v-if="form.errors.facility_code"
+                        id="facility-code-error"
+                        role="alert"
+                        class="mt-1.5 text-sm font-medium text-red-700"
+                    >
+                        {{ form.errors.facility_code }}
+                    </p>
+                </div>
             </div>
 
             <div>
@@ -331,6 +443,127 @@ function submit() {
                         <span>{{ form.errors.pks_number }}</span>
                     </p>
                 </div>
+
+                <div v-if="form.is_active" class="sm:col-span-2">
+                    <label for="pks_valid_until" class="mb-1.5 block text-sm font-medium text-zinc-900">
+                        Masa Berlaku PKS Sampai
+                    </label>
+                    <input
+                        id="pks_valid_until"
+                        ref="pksValidUntilInput"
+                        v-model="form.pks_valid_until"
+                        name="pks_valid_until"
+                        type="date"
+                        :aria-invalid="Boolean(form.errors.pks_valid_until)"
+                        class="block min-h-12 w-full rounded-lg border bg-white px-3.5 py-2.5 text-base text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:max-w-xs"
+                        :class="form.errors.pks_valid_until ? 'border-red-600' : 'border-zinc-400'"
+                        @input="form.clearErrors('pks_valid_until')"
+                    />
+                    <p v-if="form.errors.pks_valid_until" role="alert" class="mt-1.5 text-sm font-medium text-red-700">
+                        {{ form.errors.pks_valid_until }}
+                    </p>
+                </div>
+            </div>
+        </fieldset>
+
+        <fieldset
+            :disabled="form.processing"
+            class="space-y-5 border-b border-zinc-200 pb-6 transition-opacity duration-150"
+            :class="form.processing ? 'opacity-65' : ''"
+        >
+            <legend class="text-base font-semibold text-zinc-900">Kebijakan PKS &amp; Retur Stok ke UTD</legend>
+            <p class="text-xs text-zinc-600">
+                Menentukan batas lama tinggal default darah dropping di BDRS sebelum dikembalikan ke UTD PMI untuk
+                redistribusi ke RS lain.
+            </p>
+
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div>
+                    <label for="default_retention_days" class="mb-1.5 block text-sm font-medium text-zinc-900">
+                        Batas Lama Tinggal Default (Hari)
+                    </label>
+                    <input
+                        id="default_retention_days"
+                        ref="defaultRetentionDaysInput"
+                        v-model="form.default_retention_days"
+                        name="default_retention_days"
+                        type="number"
+                        min="1"
+                        max="365"
+                        inputmode="numeric"
+                        placeholder="Contoh: 7"
+                        :aria-invalid="Boolean(form.errors.default_retention_days)"
+                        class="block min-h-12 w-full rounded-lg border bg-white px-3.5 py-2.5 text-base text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                        :class="form.errors.default_retention_days ? 'border-red-600' : 'border-zinc-400'"
+                        @input="form.clearErrors('default_retention_days')"
+                    />
+                    <p class="mt-1.5 text-xs text-zinc-600">
+                        Maksimal hari darah dropping disimpan di BDRS sejak tanggal diterima.
+                    </p>
+                    <p
+                        v-if="form.errors.default_retention_days"
+                        role="alert"
+                        class="mt-1.5 text-sm font-medium text-red-700"
+                    >
+                        {{ form.errors.default_retention_days }}
+                    </p>
+                </div>
+
+                <div>
+                    <label
+                        for="default_return_before_expiry_days"
+                        class="mb-1.5 block text-sm font-medium text-zinc-900"
+                    >
+                        Minimal Sisa Umur Sebelum Kedaluwarsa (Hari)
+                    </label>
+                    <input
+                        id="default_return_before_expiry_days"
+                        ref="defaultReturnBeforeExpiryInput"
+                        v-model="form.default_return_before_expiry_days"
+                        name="default_return_before_expiry_days"
+                        type="number"
+                        min="1"
+                        max="365"
+                        inputmode="numeric"
+                        placeholder="Contoh: 7"
+                        :aria-invalid="Boolean(form.errors.default_return_before_expiry_days)"
+                        class="block min-h-12 w-full rounded-lg border bg-white px-3.5 py-2.5 text-base text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                        :class="form.errors.default_return_before_expiry_days ? 'border-red-600' : 'border-zinc-400'"
+                        @input="form.clearErrors('default_return_before_expiry_days')"
+                    />
+                    <p class="mt-1.5 text-xs text-zinc-600">
+                        Darah wajib diretur paling lambat sekian hari sebelum tanggal kedaluwarsa.
+                    </p>
+                    <p
+                        v-if="form.errors.default_return_before_expiry_days"
+                        role="alert"
+                        class="mt-1.5 text-sm font-medium text-red-700"
+                    >
+                        {{ form.errors.default_return_before_expiry_days }}
+                    </p>
+                </div>
+            </div>
+
+            <div>
+                <label for="return_policy_notes" class="mb-1.5 block text-sm font-medium text-zinc-900">
+                    Catatan Ketentuan Retur PKS
+                </label>
+                <textarea
+                    id="return_policy_notes"
+                    ref="returnPolicyNotesInput"
+                    v-model="form.return_policy_notes"
+                    name="return_policy_notes"
+                    rows="3"
+                    maxlength="1000"
+                    placeholder="Contoh: Retur dilakukan setiap hari Selasa & Jumat disertai log suhu chiller 7 hari terakhir."
+                    :aria-invalid="Boolean(form.errors.return_policy_notes)"
+                    class="block min-h-20 w-full rounded-lg border bg-white px-3.5 py-2.5 text-base text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                    :class="form.errors.return_policy_notes ? 'border-red-600' : 'border-zinc-400'"
+                    @input="form.clearErrors('return_policy_notes')"
+                />
+                <p v-if="form.errors.return_policy_notes" role="alert" class="mt-1.5 text-sm font-medium text-red-700">
+                    {{ form.errors.return_policy_notes }}
+                </p>
             </div>
         </fieldset>
 

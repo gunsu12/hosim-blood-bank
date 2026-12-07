@@ -1,6 +1,6 @@
 use app::actions::seed_rbac::{assign_role_to_user, seed_rbac};
 use app::http::handlers::{sessions, storages};
-use app::models::{Location, Role, Storage, StoragePolicy, StorageType, User};
+use app::models::{BloodUnit, Location, Role, Storage, StoragePolicy, StorageType, User};
 use laravel::auth::Authorizable;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -307,6 +307,116 @@ async fn policies_authorize_authenticated_users_for_storage_abilities(_app: Appl
     assert!(user.can(StoragePolicy::view, &storage).await?);
     assert!(user.can(StoragePolicy::update, &storage).await?);
     assert!(user.can(StoragePolicy::delete, &storage).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn storages_validate_code_uniqueness_temperature_and_calibration_ranges(app: Application) -> laravel::Result<()> {
+    let user = super_admin_user().await?;
+    let location = Location::factory().create().await?;
+    let location_id = location.id.to_string();
+
+    app.post("/storages")
+        .from("/storages/create")
+        .acting_as(&user)
+        .form([
+            ("code", "ch-01"),
+            ("name", "Chiller Utama 01"),
+            ("location_id", location_id.as_str()),
+            ("type", "chiller"),
+            ("status", "active"),
+            ("capacity", "150"),
+            ("min_temp_c", "2.00"),
+            ("max_temp_c", "6.00"),
+            ("last_calibrated_at", "2026-06-01"),
+            ("next_calibration_at", "2027-06-01"),
+        ])
+        .await
+        .assert_redirect_to(route!(storages::index)?);
+
+    let created = Storage::query()
+        .filter(Storage::code.eq("CH-01"))
+        .first()
+        .await?
+        .expect("storage with uppercased code should exist");
+    assert_eq!(created.capacity, Some(150));
+    assert_eq!(created.status, app::models::StorageStatus::Active);
+
+    // Duplicate asset code rejected
+    app.post("/storages")
+        .from("/storages/create")
+        .acting_as(&user)
+        .form([
+            ("code", "CH-01"),
+            ("name", "Chiller Duplikat"),
+            ("location_id", location_id.as_str()),
+            ("type", "chiller"),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["code"]);
+
+    // Invalid temp range (min > max) and invalid calibration range (next < last) rejected
+    app.post("/storages")
+        .from("/storages/create")
+        .acting_as(&user)
+        .form([
+            ("code", "CH-02"),
+            ("name", "Chiller Suhu Terbalik"),
+            ("location_id", location_id.as_str()),
+            ("type", "chiller"),
+            ("min_temp_c", "8"),
+            ("max_temp_c", "4"),
+            ("last_calibrated_at", "2026-12-01"),
+            ("next_calibration_at", "2026-11-01"),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["max_temp_c", "next_calibration_at"]);
+
+    // Updating self keeps same code cleanly and updates status filter
+    app.put(&route!(storages::update, &created)?)
+        .from(&route!(storages::edit, &created)?)
+        .acting_as(&user)
+        .form([
+            ("code", "CH-01"),
+            ("name", "Chiller Utama 01"),
+            ("location_id", location_id.as_str()),
+            ("type", "chiller"),
+            ("status", "maintenance"),
+            ("capacity", "160"),
+            ("min_temp_c", "2"),
+            ("max_temp_c", "6"),
+        ])
+        .await
+        .assert_redirect_to(route!(storages::show, &created)?);
+
+    app.get("/storages?status=maintenance")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("storages.data", 1)
+        .equals("storages.data.0.id", created.id.to_string());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn referenced_storage_cannot_be_deleted(app: Application) -> laravel::Result<()> {
+    let user = super_admin_user().await?;
+    let storage = Storage::factory().create().await?;
+    create!(BloodUnit::factory() {
+        storage: &storage,
+    })
+    .await?;
+
+    app.delete(&route!(storages::destroy, &storage)?)
+        .from(&route!(storages::show, &storage)?)
+        .acting_as(&user)
+        .await
+        .assert_redirect_to(route!(storages::show, &storage)?);
+
+    app.assert_model_exists(&storage).await;
 
     Ok(())
 }

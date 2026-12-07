@@ -6,7 +6,7 @@ import AppButton from '@/components/AppButton.vue';
 import AppSkeleton from '@/components/AppSkeleton.vue';
 import { useAuth } from '@/composables/useAuth';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { getStorageTypeMeta } from '@/lib/storageTypes';
+import { getStorageStatusMeta, getStorageTypeMeta } from '@/lib/storageTypes';
 import type { Storage } from '@/types';
 
 const props = defineProps<{
@@ -20,6 +20,14 @@ const isLoadingPage = ref(false);
 const deleteDialogRef = ref<HTMLDialogElement | null>(null);
 
 const typeMeta = computed(() => getStorageTypeMeta(props.storage.type));
+const statusMeta = computed(() => getStorageStatusMeta(props.storage.status));
+
+function formatDate(raw: string | null): string {
+    if (!raw) return '—';
+    const date = new Date(`${raw}T00:00:00`);
+    if (Number.isNaN(date.getTime())) return raw;
+    return date.toLocaleDateString('id-ID', { dateStyle: 'medium' });
+}
 
 function formatTimestamp(raw: string): string {
     const date = new Date(raw);
@@ -186,6 +194,46 @@ onUnmounted(() => {
                             </span>
                             <p class="text-xs text-zinc-500">{{ typeMeta.hint }}</p>
                         </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-zinc-500">Kode Aset Alat</dt>
+                        <dd class="mt-0.5 font-mono text-xs text-zinc-900">{{ storage.code ?? '—' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-zinc-500">Status Operasional</dt>
+                        <dd class="mt-1">
+                            <span
+                                class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium"
+                                :class="statusMeta.badgeClass"
+                            >
+                                <span class="size-1.5 rounded-full" :class="statusMeta.dotClass" aria-hidden="true" />
+                                {{ statusMeta.label }}
+                            </span>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-zinc-500">Kapasitas Maksimal</dt>
+                        <dd class="mt-0.5 text-zinc-900">
+                            {{ storage.capacity ? `${storage.capacity} kantong` : '—' }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-zinc-500">Rentang Suhu Target</dt>
+                        <dd class="mt-0.5 font-mono text-xs text-zinc-900">
+                            {{
+                                storage.min_temp_c !== null && storage.max_temp_c !== null
+                                    ? `${storage.min_temp_c}°C s.d. ${storage.max_temp_c}°C`
+                                    : '—'
+                            }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-zinc-500">Kalibrasi Terakhir</dt>
+                        <dd class="mt-0.5 text-zinc-900">{{ formatDate(storage.last_calibrated_at) }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-zinc-500">Jadwal Kalibrasi Berikutnya</dt>
+                        <dd class="mt-0.5 text-zinc-900">{{ formatDate(storage.next_calibration_at) }}</dd>
                     </div>
                     <div>
                         <dt class="text-xs font-medium text-zinc-500">Nama Unit</dt>

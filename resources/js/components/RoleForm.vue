@@ -23,11 +23,25 @@ const MODULE_LABELS: Record<string, string> = {
     suppliers: 'Asal Darah',
     locations: 'Lokasi',
     storages: 'Penyimpanan',
+    blood_components: 'Komponen Darah',
+    blood_receipts: 'Penerimaan Darah',
+    blood_units: 'Stok Darah',
+    settings: 'Pengaturan Sistem',
     roles: 'Role & Hak Akses',
     users: 'Manajemen Pengguna',
 };
 
-const MODULE_ORDER = ['suppliers', 'locations', 'storages', 'roles', 'users'];
+const MODULE_ORDER = [
+    'suppliers',
+    'locations',
+    'storages',
+    'blood_components',
+    'blood_receipts',
+    'blood_units',
+    'settings',
+    'roles',
+    'users',
+];
 
 const form = useForm({
     name: props.role?.name ?? '',

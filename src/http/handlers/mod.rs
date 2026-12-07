@@ -1,4 +1,10 @@
 pub mod administrative_regions;
+pub mod blood_components;
+pub mod blood_receipt_verifications;
+pub mod blood_receipts;
+pub mod blood_unit_moves;
+pub mod blood_unit_statuses;
+pub mod blood_units;
 pub mod dashboard;
 pub mod locations;
 pub mod registered_users;
@@ -6,5 +12,6 @@ pub mod roles;
 pub mod sessions;
 pub mod storages;
 pub mod suppliers;
+pub mod system_settings;
 pub mod users;
 pub mod welcome;

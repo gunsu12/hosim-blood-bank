@@ -3,8 +3,8 @@ import { Link, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import AppButton from '@/components/AppButton.vue';
-import { STORAGE_TYPE_OPTIONS } from '@/lib/storageTypes';
-import type { LocationOption, Storage, StorageType } from '@/types';
+import { getStorageTypeMeta, STORAGE_STATUS_OPTIONS, STORAGE_TYPE_OPTIONS } from '@/lib/storageTypes';
+import type { LocationOption, Storage, StorageStatus, StorageType } from '@/types';
 
 const props = withDefaults(
     defineProps<{
@@ -23,33 +23,78 @@ const props = withDefaults(
 );
 
 const initialLocationId = props.storage?.location_id ?? props.defaultLocationId ?? '';
+const initialType: StorageType = props.storage?.type ?? 'chiller';
+const initialTypeMeta = getStorageTypeMeta(initialType);
 
 const form = useForm<{
+    code: string;
     name: string;
     location_id: string;
     type: StorageType;
+    status: StorageStatus;
+    capacity: string;
+    min_temp_c: string;
+    max_temp_c: string;
+    last_calibrated_at: string;
+    next_calibration_at: string;
     description: string;
 }>({
+    code: props.storage?.code ?? '',
     name: props.storage?.name ?? '',
     location_id: initialLocationId,
-    type: props.storage?.type ?? 'chiller',
+    type: initialType,
+    status: props.storage?.status ?? 'active',
+    capacity:
+        props.storage?.capacity !== null && props.storage?.capacity !== undefined ? String(props.storage.capacity) : '',
+    min_temp_c: props.storage?.min_temp_c ?? (props.storage ? '' : initialTypeMeta.defaultMinTemp),
+    max_temp_c: props.storage?.max_temp_c ?? (props.storage ? '' : initialTypeMeta.defaultMaxTemp),
+    last_calibrated_at: props.storage?.last_calibrated_at ?? '',
+    next_calibration_at: props.storage?.next_calibration_at ?? '',
     description: props.storage?.description ?? '',
 });
 
+const codeInput = ref<HTMLInputElement | null>(null);
 const nameInput = ref<HTMLInputElement | null>(null);
 const locationSelect = ref<HTMLSelectElement | null>(null);
 const firstTypeRadio = ref<HTMLInputElement | null>(null);
+const capacityInput = ref<HTMLInputElement | null>(null);
+const minTempInput = ref<HTMLInputElement | null>(null);
+const maxTempInput = ref<HTMLInputElement | null>(null);
+const lastCalibratedInput = ref<HTMLInputElement | null>(null);
+const nextCalibrationInput = ref<HTMLInputElement | null>(null);
 const descriptionInput = ref<HTMLTextAreaElement | null>(null);
+const tempTouched = ref(Boolean(props.storage));
 
 const errorEntries = computed(() => Object.entries(form.errors).filter(([, message]) => Boolean(message)));
 
+function onTypeChange(type: StorageType) {
+    form.clearErrors('type');
+    if (props.method === 'post' && !tempTouched.value) {
+        const meta = getStorageTypeMeta(type);
+        form.min_temp_c = meta.defaultMinTemp;
+        form.max_temp_c = meta.defaultMaxTemp;
+    }
+}
+
 function focusFirstError(errors: Record<string, string>) {
-    if (errors.name) {
+    if (errors.code) {
+        codeInput.value?.focus();
+    } else if (errors.name) {
         nameInput.value?.focus();
     } else if (errors.location_id) {
         locationSelect.value?.focus();
     } else if (errors.type) {
         firstTypeRadio.value?.focus();
+    } else if (errors.capacity) {
+        capacityInput.value?.focus();
+    } else if (errors.min_temp_c) {
+        minTempInput.value?.focus();
+    } else if (errors.max_temp_c) {
+        maxTempInput.value?.focus();
+    } else if (errors.last_calibrated_at) {
+        lastCalibratedInput.value?.focus();
+    } else if (errors.next_calibration_at) {
+        nextCalibrationInput.value?.focus();
     } else if (errors.description) {
         descriptionInput.value?.focus();
     }
@@ -107,6 +152,51 @@ function submit() {
         </div>
 
         <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div>
+                <label for="storage-code" class="block text-sm font-medium text-zinc-800">
+                    Kode / Nomor Aset Alat
+                </label>
+                <input
+                    id="storage-code"
+                    ref="codeInput"
+                    v-model="form.code"
+                    name="code"
+                    type="text"
+                    maxlength="50"
+                    :aria-invalid="Boolean(form.errors.code)"
+                    placeholder="Contoh: CH-BDRS-01"
+                    class="mt-1.5 block min-h-12 w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 font-mono text-base text-zinc-900 uppercase placeholder:font-sans placeholder:normal-case placeholder:text-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                    :class="form.errors.code ? 'border-red-500 ring-1 ring-red-500' : ''"
+                    @input="form.clearErrors('code')"
+                />
+                <p class="mt-1 text-xs text-zinc-500">
+                    Opsional. Kode aset unik (huruf kapital, angka, tanda hubung, garis bawah).
+                </p>
+                <p v-if="form.errors.code" class="mt-1 text-xs font-medium text-red-600">
+                    {{ form.errors.code }}
+                </p>
+            </div>
+
+            <div>
+                <label for="storage-status" class="block text-sm font-medium text-zinc-800">
+                    Status Operasional <span class="text-red-600" aria-hidden="true">*</span>
+                </label>
+                <select
+                    id="storage-status"
+                    v-model="form.status"
+                    name="status"
+                    required
+                    class="mt-1.5 block min-h-12 w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-base text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                >
+                    <option v-for="option in STORAGE_STATUS_OPTIONS" :key="option.value" :value="option.value">
+                        {{ option.label }}
+                    </option>
+                </select>
+                <p class="mt-1 text-xs text-zinc-500">
+                    Unit berstatus Pemeliharaan atau Rusak tidak menerima stok baru.
+                </p>
+            </div>
+
             <div>
                 <label for="storage-name" class="block text-sm font-medium text-zinc-800">
                     Nama Unit Penyimpanan <span class="text-red-600" aria-hidden="true">*</span>
@@ -199,6 +289,7 @@ function submit() {
                         :value="option.value"
                         required
                         class="mt-1 size-4 shrink-0 accent-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                        @change="onTypeChange(option.value)"
                     />
                     <label :for="`storage-type-${option.value}`" class="min-w-0 flex-1 cursor-pointer">
                         <span class="block text-sm font-semibold text-zinc-900">{{ option.label }}</span>
@@ -211,6 +302,137 @@ function submit() {
                 {{ form.errors.type }}
             </p>
         </fieldset>
+
+        <div class="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 sm:p-5">
+            <h2 class="text-sm font-semibold text-zinc-900">Kapasitas, Target Suhu &amp; Jadwal Kalibrasi</h2>
+            <p class="mt-0.5 text-xs text-zinc-600">
+                Digunakan untuk pengawasan kapasitas stok dan deteksi penyimpangan suhu (cold chain excursion).
+            </p>
+
+            <div class="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-3">
+                <div>
+                    <label for="storage-capacity" class="block text-sm font-medium text-zinc-800">
+                        Kapasitas Maks (Kantong)
+                    </label>
+                    <input
+                        id="storage-capacity"
+                        ref="capacityInput"
+                        v-model="form.capacity"
+                        name="capacity"
+                        type="number"
+                        min="1"
+                        max="100000"
+                        inputmode="numeric"
+                        placeholder="Contoh: 120"
+                        :aria-invalid="Boolean(form.errors.capacity)"
+                        class="mt-1.5 block min-h-12 w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-base text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                        :class="form.errors.capacity ? 'border-red-500 ring-1 ring-red-500' : ''"
+                        @input="form.clearErrors('capacity')"
+                    />
+                    <p v-if="form.errors.capacity" class="mt-1 text-xs font-medium text-red-600">
+                        {{ form.errors.capacity }}
+                    </p>
+                </div>
+
+                <div>
+                    <label for="storage-min-temp" class="block text-sm font-medium text-zinc-800">
+                        Suhu Minimum (°C)
+                    </label>
+                    <input
+                        id="storage-min-temp"
+                        ref="minTempInput"
+                        v-model="form.min_temp_c"
+                        name="min_temp_c"
+                        type="number"
+                        step="0.01"
+                        min="-100"
+                        max="60"
+                        inputmode="decimal"
+                        placeholder="2.00"
+                        :aria-invalid="Boolean(form.errors.min_temp_c)"
+                        class="mt-1.5 block min-h-12 w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-base text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                        :class="form.errors.min_temp_c ? 'border-red-500 ring-1 ring-red-500' : ''"
+                        @input="
+                            tempTouched = true;
+                            form.clearErrors('min_temp_c');
+                        "
+                    />
+                    <p v-if="form.errors.min_temp_c" class="mt-1 text-xs font-medium text-red-600">
+                        {{ form.errors.min_temp_c }}
+                    </p>
+                </div>
+
+                <div>
+                    <label for="storage-max-temp" class="block text-sm font-medium text-zinc-800">
+                        Suhu Maksimum (°C)
+                    </label>
+                    <input
+                        id="storage-max-temp"
+                        ref="maxTempInput"
+                        v-model="form.max_temp_c"
+                        name="max_temp_c"
+                        type="number"
+                        step="0.01"
+                        min="-100"
+                        max="60"
+                        inputmode="decimal"
+                        placeholder="6.00"
+                        :aria-invalid="Boolean(form.errors.max_temp_c)"
+                        class="mt-1.5 block min-h-12 w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-base text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                        :class="form.errors.max_temp_c ? 'border-red-500 ring-1 ring-red-500' : ''"
+                        @input="
+                            tempTouched = true;
+                            form.clearErrors('max_temp_c');
+                        "
+                    />
+                    <p v-if="form.errors.max_temp_c" class="mt-1 text-xs font-medium text-red-600">
+                        {{ form.errors.max_temp_c }}
+                    </p>
+                </div>
+            </div>
+
+            <div class="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div>
+                    <label for="storage-last-calibrated" class="block text-sm font-medium text-zinc-800">
+                        Tanggal Kalibrasi Terakhir
+                    </label>
+                    <input
+                        id="storage-last-calibrated"
+                        ref="lastCalibratedInput"
+                        v-model="form.last_calibrated_at"
+                        name="last_calibrated_at"
+                        type="date"
+                        :aria-invalid="Boolean(form.errors.last_calibrated_at)"
+                        class="mt-1.5 block min-h-12 w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-base text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                        :class="form.errors.last_calibrated_at ? 'border-red-500 ring-1 ring-red-500' : ''"
+                        @input="form.clearErrors('last_calibrated_at')"
+                    />
+                    <p v-if="form.errors.last_calibrated_at" class="mt-1 text-xs font-medium text-red-600">
+                        {{ form.errors.last_calibrated_at }}
+                    </p>
+                </div>
+
+                <div>
+                    <label for="storage-next-calibration" class="block text-sm font-medium text-zinc-800">
+                        Jadwal Kalibrasi Berikutnya
+                    </label>
+                    <input
+                        id="storage-next-calibration"
+                        ref="nextCalibrationInput"
+                        v-model="form.next_calibration_at"
+                        name="next_calibration_at"
+                        type="date"
+                        :aria-invalid="Boolean(form.errors.next_calibration_at)"
+                        class="mt-1.5 block min-h-12 w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-base text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                        :class="form.errors.next_calibration_at ? 'border-red-500 ring-1 ring-red-500' : ''"
+                        @input="form.clearErrors('next_calibration_at')"
+                    />
+                    <p v-if="form.errors.next_calibration_at" class="mt-1 text-xs font-medium text-red-600">
+                        {{ form.errors.next_calibration_at }}
+                    </p>
+                </div>
+            </div>
+        </div>
 
         <div>
             <label for="storage-description" class="block text-sm font-medium text-zinc-800">Deskripsi</label>

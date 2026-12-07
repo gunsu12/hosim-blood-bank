@@ -16,6 +16,8 @@ type NavIcon =
     | 'building'
     | 'map-pin'
     | 'archive'
+    | 'layers'
+    | 'sliders'
     | 'shield'
     | 'droplet'
     | 'clipboard'
@@ -48,7 +50,14 @@ const navGroups: NavGroup[] = [
             { label: 'Asal Darah', href: '/suppliers', icon: 'building', permission: 'suppliers.view' },
             { label: 'Lokasi', href: '/locations', icon: 'map-pin', permission: 'locations.view' },
             { label: 'Penyimpanan', href: '/storages', icon: 'archive', permission: 'storages.view' },
-            { label: 'Stok Darah', icon: 'droplet', soon: true },
+            { label: 'Komponen Darah', href: '/blood-components', icon: 'layers', permission: 'blood_components.view' },
+            {
+                label: 'Penerimaan Darah',
+                href: '/blood-receipts',
+                icon: 'clipboard',
+                permission: 'blood_receipts.view',
+            },
+            { label: 'Stok Darah', href: '/blood-units', icon: 'droplet', permission: 'blood_units.view' },
             { label: 'Permintaan Darah', icon: 'clipboard', soon: true },
             { label: 'Data Pendonor', icon: 'users', soon: true },
             { label: 'Uji Silang (Crossmatch)', icon: 'flask', soon: true },
@@ -59,6 +68,7 @@ const navGroups: NavGroup[] = [
     {
         label: 'Pengaturan & Akses',
         items: [
+            { label: 'Pengaturan Sistem', href: '/settings', icon: 'sliders', permission: 'settings.view' },
             { label: 'Role & Hak Akses', href: '/roles', icon: 'shield', permission: 'roles.view' },
             { label: 'Pengguna', href: '/users', icon: 'users', permission: 'users.view' },
         ],
@@ -309,6 +319,66 @@ onUnmounted(() => {
                                                 stroke-linecap="round"
                                                 stroke-linejoin="round"
                                                 d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z"
+                                            />
+                                        </svg>
+                                        <svg
+                                            v-else-if="item.icon === 'layers'"
+                                            aria-hidden="true"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="1.8"
+                                            class="size-5 shrink-0"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                d="M6.429 9.75 2.25 12l4.179 2.25m0-4.5 5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0 4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0-5.571 3-5.571-3"
+                                            />
+                                        </svg>
+                                        <svg
+                                            v-else-if="item.icon === 'sliders'"
+                                            aria-hidden="true"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="1.8"
+                                            class="size-5 shrink-0"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75"
+                                            />
+                                        </svg>
+                                        <svg
+                                            v-else-if="item.icon === 'droplet'"
+                                            aria-hidden="true"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="1.8"
+                                            class="size-5 shrink-0"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                d="M12 3.25c-2.8 3.9-6 8.05-6 11.25a6 6 0 1 0 12 0c0-3.2-3.2-7.35-6-11.25Z"
+                                            />
+                                        </svg>
+                                        <svg
+                                            v-else-if="item.icon === 'clipboard'"
+                                            aria-hidden="true"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="1.8"
+                                            class="size-5 shrink-0"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2Z"
                                             />
                                         </svg>
                                         <svg
@@ -642,6 +712,66 @@ onUnmounted(() => {
                                         stroke-linecap="round"
                                         stroke-linejoin="round"
                                         d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z"
+                                    />
+                                </svg>
+                                <svg
+                                    v-else-if="item.icon === 'layers'"
+                                    aria-hidden="true"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    class="size-5 shrink-0"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M6.429 9.75 2.25 12l4.179 2.25m0-4.5 5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0 4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0-5.571 3-5.571-3"
+                                    />
+                                </svg>
+                                <svg
+                                    v-else-if="item.icon === 'sliders'"
+                                    aria-hidden="true"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    class="size-5 shrink-0"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75"
+                                    />
+                                </svg>
+                                <svg
+                                    v-else-if="item.icon === 'droplet'"
+                                    aria-hidden="true"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    class="size-5 shrink-0"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M12 3.25c-2.8 3.9-6 8.05-6 11.25a6 6 0 1 0 12 0c0-3.2-3.2-7.35-6-11.25Z"
+                                    />
+                                </svg>
+                                <svg
+                                    v-else-if="item.icon === 'clipboard'"
+                                    aria-hidden="true"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    class="size-5 shrink-0"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2Z"
                                     />
                                 </svg>
                                 <svg

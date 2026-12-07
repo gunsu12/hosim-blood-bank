@@ -183,7 +183,7 @@ async fn users_can_view_detail_and_update_profile_and_password(app: Application)
         .component("users/Show")
         .equals("target_user.id", target.id)
         .has_count("target_user.roles", 1)
-        .has_count("effective_permissions", 3);
+        .has_count("effective_permissions", 6);
 
     app.put(&route!(users::update, &target)?)
         .from(&route!(users::edit, &target)?)

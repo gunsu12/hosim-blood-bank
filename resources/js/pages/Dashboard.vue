@@ -1,41 +1,81 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed } from 'vue';
 
-import AppButton from '@/components/AppButton.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
-import type { AuthUser } from '@/types';
+import { getBloodUnitStatusMeta, MOVEMENT_ACTION_LABELS } from '@/lib/bloodStock';
+import type {
+    AuthUser,
+    BloodGroupStockItem,
+    ComponentStockItem,
+    DashboardKpis,
+    PriorityAlertItem,
+    RecentMovementItem,
+} from '@/types';
 
-defineProps<{
+const props = defineProps<{
     user: AuthUser;
+    can_view_stock: boolean;
+    can_view_receipts: boolean;
+    kpis: DashboardKpis | null;
+    blood_group_stock: BloodGroupStockItem[];
+    component_stock: ComponentStockItem[];
+    priority_alerts: PriorityAlertItem[];
+    recent_movements: RecentMovementItem[];
 }>();
 
-const lastClicked = ref<string | null>(null);
+const kpiCards = computed(() => {
+    if (!props.kpis) return [];
 
-const kpiCards = [
-    {
-        label: 'Total Stok Darah',
-        value: '0 kantong',
-        note: '8 golongan terpantau',
-    },
-    {
-        label: 'Permintaan Aktif',
-        value: '0 permintaan',
-        note: 'Menunggu crossmatch',
-    },
-    {
-        label: 'Donor Hari Ini',
-        value: '0 kantong',
-        note: 'Belum ada pencatatan',
-    },
-    {
-        label: 'Stok Kritis',
-        value: '0 golongan',
-        note: 'Ambang batas < 5 kantong',
-    },
-];
+    return [
+        {
+            label: 'Stok Available',
+            value: `${props.kpis.total_available} kantong`,
+            note: `${props.kpis.critical_blood_groups_count} golongan kritis (< ${props.kpis.min_stock_threshold})`,
+            href: '/blood-units?status=available',
+        },
+        {
+            label: 'Jatuh Tempo Retur PMI',
+            value: `${props.kpis.return_due_soon_count} kantong`,
+            note: `Rentang H-${props.kpis.return_due_warning_days} atau lewat tenggat`,
+            href: '/blood-units?alert=return_due',
+        },
+        {
+            label: 'Mendekati Kedaluwarsa',
+            value: `${props.kpis.near_expiry_count} kantong`,
+            note: `Dalam ${props.kpis.expiry_warning_days} hari ke depan`,
+            href: '/blood-units?alert=near_expiry',
+        },
+        {
+            label: 'Menunggu Verifikasi',
+            value: `${props.kpis.pending_verification_units} kantong`,
+            note: props.can_view_receipts
+                ? `${props.kpis.pending_receipts} dokumen penerimaan draft`
+                : 'Kantong berstatus karantina',
+            href: props.can_view_receipts ? '/blood-receipts?status=draft' : '/blood-units?status=quarantined',
+        },
+    ];
+});
 
-const bloodTypes = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+function formatDate(raw: string | null): string {
+    if (!raw) return '—';
+    const date = new Date(`${raw}T00:00:00`);
+    if (Number.isNaN(date.getTime())) return raw;
+    return date.toLocaleDateString('id-ID', { dateStyle: 'medium' });
+}
+
+function formatTimestamp(raw: string): string {
+    const date = new Date(raw);
+    if (Number.isNaN(date.getTime())) return raw;
+    return date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function alertBadge(kind: PriorityAlertItem['alert_kind']) {
+    if (kind === 'return_overdue') return { label: 'Retur Lewat Tenggat', cls: 'bg-red-100 text-red-900' };
+    if (kind === 'return_due') return { label: 'Jadwal Retur PMI', cls: 'bg-indigo-50 text-indigo-800' };
+    if (kind === 'expired') return { label: 'Kedaluwarsa', cls: 'bg-red-100 text-red-900' };
+    return { label: 'Mendekati Kedaluwarsa', cls: 'bg-amber-50 text-amber-800' };
+}
 </script>
 
 <template>
@@ -43,7 +83,6 @@ const bloodTypes = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
     <AppLayout :user="user" title="Dashboard" subtitle="Ringkasan operasional Bank Darah Rumah Sakit">
         <div class="mx-auto max-w-6xl space-y-6">
-            <!-- Welcome Banner -->
             <section class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -67,189 +106,222 @@ const bloodTypes = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
                 </div>
             </section>
 
-            <!-- Button Component Showcase -->
-            <section
-                aria-labelledby="button-showcase-heading"
-                class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs"
-            >
-                <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <h2 id="button-showcase-heading" class="text-base font-semibold text-zinc-900">
-                            Contoh Komponen Button
-                        </h2>
-                        <p class="text-xs text-zinc-600">
-                            Komponen reusable
-                            <code class="rounded bg-zinc-100 px-1 py-0.5 text-[11px]">AppButton.vue</code>
-                            dengan varian Primary, Secondary, Info, dan Warning.
-                        </p>
-                    </div>
-                    <p
-                        role="status"
-                        aria-live="polite"
-                        class="inline-flex w-fit items-center rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-700"
-                    >
-                        {{ lastClicked ? `Terakhir diklik: ${lastClicked}` : 'Klik salah satu tombol untuk mencoba' }}
-                    </p>
-                </div>
-
-                <div class="mt-5 space-y-5">
-                    <div>
-                        <p class="mb-2.5 text-xs font-semibold tracking-wider text-zinc-500 uppercase">Varian Utama</p>
-                        <div class="flex flex-wrap items-center gap-3">
-                            <AppButton variant="primary" @click="lastClicked = 'Primary'">Primary</AppButton>
-                            <AppButton variant="secondary" @click="lastClicked = 'Secondary'">Secondary</AppButton>
-                            <AppButton variant="info" @click="lastClicked = 'Info'">Info</AppButton>
-                            <AppButton variant="warning" @click="lastClicked = 'Warning'">Warning</AppButton>
-                        </div>
-                    </div>
-
-                    <div class="border-t border-zinc-100 pt-4">
-                        <p class="mb-2.5 text-xs font-semibold tracking-wider text-zinc-500 uppercase">
-                            Ukuran &amp; State
-                        </p>
-                        <div class="flex flex-wrap items-center gap-3">
-                            <AppButton variant="primary" size="sm" @click="lastClicked = 'Small (sm)'">Small</AppButton>
-                            <AppButton variant="secondary" size="md" @click="lastClicked = 'Medium (md)'">
-                                Medium
-                            </AppButton>
-                            <AppButton variant="info" size="lg" @click="lastClicked = 'Large (lg)'">Large</AppButton>
-                            <AppButton variant="primary" disabled>Disabled</AppButton>
-                            <AppButton variant="warning" loading>Memproses...</AppButton>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- KPI Summary Cards -->
-            <section aria-label="Ringkasan metrik utama" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <article
-                    v-for="card in kpiCards"
-                    :key="card.label"
-                    class="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs"
+            <template v-if="can_view_stock && kpis">
+                <section
+                    aria-label="Ringkasan metrik utama"
+                    class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
                 >
-                    <p class="text-xs font-medium text-zinc-600">{{ card.label }}</p>
-                    <p class="mt-2 text-2xl font-semibold tracking-tight text-zinc-900">{{ card.value }}</p>
-                    <p class="mt-1 text-xs text-zinc-500">{{ card.note }}</p>
-                </article>
-            </section>
-
-            <!-- Blood Type Inventory -->
-            <section
-                aria-labelledby="blood-stock-heading"
-                class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs"
-            >
-                <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <h2 id="blood-stock-heading" class="text-base font-semibold text-zinc-900">
-                            Stok per Golongan Darah (ABO &amp; Rhesus)
-                        </h2>
-                        <p class="text-xs text-zinc-600">
-                            Pantauan ketersediaan kantong darah berdasarkan golongan dan rhesus.
-                        </p>
-                    </div>
-                    <span class="text-xs font-medium text-zinc-500">Data awal belum diisi</span>
-                </div>
-
-                <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <div
-                        v-for="bloodType in bloodTypes"
-                        :key="bloodType"
-                        class="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4"
+                    <Link
+                        v-for="card in kpiCards"
+                        :key="card.label"
+                        :href="card.href"
+                        class="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs transition hover:border-red-300"
                     >
-                        <div class="flex items-center justify-between gap-2">
-                            <span
-                                class="inline-flex min-w-10 items-center justify-center rounded-lg bg-red-100 px-2.5 py-1 text-sm font-bold text-red-700"
-                            >
-                                {{ bloodType }}
-                            </span>
-                            <span class="text-[11px] font-medium text-zinc-500">Belum diisi</span>
-                        </div>
-                        <p class="mt-3 text-lg font-semibold text-zinc-900">0 kantong</p>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Activity Table & Account Info -->
-            <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
-                <section class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs xl:col-span-2">
-                    <div
-                        tabindex="0"
-                        role="region"
-                        aria-labelledby="recent-activity-caption"
-                        class="table-wrapper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                    >
-                        <table class="w-full min-w-[34rem] border-collapse text-left text-sm">
-                            <caption
-                                id="recent-activity-caption"
-                                class="mb-4 caption-top text-left text-base font-semibold text-zinc-900"
-                            >
-                                Aktivitas &amp; Permintaan Terbaru
-                            </caption>
-                            <thead
-                                class="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold text-zinc-600 uppercase"
-                            >
-                                <tr>
-                                    <th scope="col" class="px-3 py-2.5">Tanggal</th>
-                                    <th scope="col" class="px-3 py-2.5">Pasien / Unit</th>
-                                    <th scope="col" class="px-3 py-2.5">Golongan</th>
-                                    <th scope="col" class="px-3 py-2.5">Jumlah</th>
-                                    <th scope="col" class="px-3 py-2.5">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td colspan="5" class="px-3 py-8 text-center text-sm text-zinc-500">
-                                        Belum ada data permintaan atau distribusi darah.
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                        <p class="text-xs font-medium text-zinc-600">{{ card.label }}</p>
+                        <p class="mt-2 text-2xl font-semibold tracking-tight text-zinc-900">{{ card.value }}</p>
+                        <p class="mt-1 text-xs text-zinc-500">{{ card.note }}</p>
+                    </Link>
                 </section>
 
                 <section
-                    aria-labelledby="account-info-heading"
-                    class="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs xl:col-span-1"
+                    aria-labelledby="blood-stock-heading"
+                    class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs"
                 >
-                    <div>
-                        <h2 id="account-info-heading" class="text-base font-semibold text-zinc-900">Informasi Akun</h2>
-                        <dl class="mt-4 space-y-3 text-sm">
-                            <div class="flex flex-col gap-0.5 border-b border-zinc-100 pb-2.5">
-                                <dt class="text-xs font-medium text-zinc-500">Nama</dt>
-                                <dd class="font-medium text-zinc-900">{{ user.name }}</dd>
-                            </div>
-                            <div class="flex flex-col gap-0.5 border-b border-zinc-100 pb-2.5">
-                                <dt class="text-xs font-medium text-zinc-500">Email</dt>
-                                <dd class="break-all font-medium text-zinc-900">{{ user.email }}</dd>
-                            </div>
-                            <div class="flex flex-col gap-0.5">
-                                <dt class="text-xs font-medium text-zinc-500">Status Verifikasi</dt>
-                                <dd>
-                                    <span
-                                        class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
-                                        :class="
-                                            user.email_verified_at
-                                                ? 'bg-emerald-50 text-emerald-800'
-                                                : 'bg-amber-50 text-amber-800'
-                                        "
-                                    >
-                                        {{ user.email_verified_at ? 'Terverifikasi' : 'Belum diverifikasi' }}
-                                    </span>
-                                </dd>
-                            </div>
-                        </dl>
+                    <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <h2 id="blood-stock-heading" class="text-base font-semibold text-zinc-900">
+                                Stok Available per Golongan Darah (ABO &amp; Rhesus)
+                            </h2>
+                            <p class="text-xs text-zinc-600">
+                                Ambang stok kritis saat ini: &lt; {{ kpis.min_stock_threshold }} kantong per golongan.
+                            </p>
+                        </div>
+                        <Link href="/blood-units" class="text-xs font-semibold text-red-700 hover:underline">
+                            Lihat Semua Kantong &rarr;
+                        </Link>
                     </div>
 
-                    <Link
-                        href="/logout"
-                        method="post"
-                        as="button"
-                        class="mt-6 flex min-h-11 w-full items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                    >
-                        Keluar dari Sesi
-                    </Link>
+                    <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <Link
+                            v-for="item in blood_group_stock"
+                            :key="item.label"
+                            :href="`/blood-units?status=available&abo_group=${item.abo_group}&rhesus=${item.rhesus}`"
+                            class="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 transition hover:border-red-300"
+                        >
+                            <div class="flex items-center justify-between gap-2">
+                                <span
+                                    class="inline-flex min-w-10 items-center justify-center rounded-lg bg-red-100 px-2.5 py-1 text-sm font-bold text-red-700"
+                                >
+                                    {{ item.label }}
+                                </span>
+                                <span
+                                    class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                                    :class="
+                                        item.status === 'safe'
+                                            ? 'bg-emerald-50 text-emerald-800'
+                                            : item.status === 'critical'
+                                              ? 'bg-amber-100 text-amber-900'
+                                              : 'bg-zinc-200 text-zinc-700'
+                                    "
+                                >
+                                    {{
+                                        item.status === 'safe'
+                                            ? 'Aman'
+                                            : item.status === 'critical'
+                                              ? 'Kritis'
+                                              : 'Kosong'
+                                    }}
+                                </span>
+                            </div>
+                            <p class="mt-3 text-lg font-semibold text-zinc-900">{{ item.count }} kantong</p>
+                        </Link>
+                    </div>
+
+                    <div v-if="component_stock.length > 0" class="mt-6 border-t border-zinc-200 pt-5">
+                        <h3 class="text-xs font-semibold tracking-wider text-zinc-500 uppercase">
+                            Ringkasan per Komponen Darah
+                        </h3>
+                        <div class="mt-3 flex flex-wrap gap-2.5">
+                            <Link
+                                v-for="comp in component_stock"
+                                :key="comp.id"
+                                :href="`/blood-units?status=available&blood_component_id=${comp.id}`"
+                                class="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs hover:border-red-300"
+                            >
+                                <span class="font-mono font-bold text-red-700">{{ comp.code }}</span>
+                                <span class="font-semibold text-zinc-900">{{ comp.count }} kantong</span>
+                            </Link>
+                        </div>
+                    </div>
                 </section>
-            </div>
+
+                <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                    <section class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
+                        <div class="mb-4 flex items-center justify-between">
+                            <h2 class="text-base font-semibold text-zinc-900">
+                                Prioritas Retur PMI &amp; Mendekati Kedaluwarsa
+                            </h2>
+                            <Link
+                                href="/blood-units?alert=return_due"
+                                class="text-xs font-medium text-red-700 hover:underline"
+                            >
+                                Filter Retur
+                            </Link>
+                        </div>
+
+                        <div class="table-wrapper">
+                            <table class="w-full min-w-[30rem] border-collapse text-left text-sm">
+                                <thead
+                                    class="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold text-zinc-600 uppercase"
+                                >
+                                    <tr>
+                                        <th class="px-3 py-2.5">Kantong</th>
+                                        <th class="px-3 py-2.5">Gol / Komp</th>
+                                        <th class="px-3 py-2.5">Retur / Exp</th>
+                                        <th class="px-3 py-2.5">Peringatan</th>
+                                    </tr>
+                                </thead>
+                                <tbody v-if="priority_alerts.length === 0">
+                                    <tr>
+                                        <td colspan="4" class="px-3 py-8 text-center text-xs text-zinc-500">
+                                            Tidak ada kantong mendekati jadwal retur maupun kedaluwarsa.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                                <tbody v-else class="divide-y divide-zinc-200">
+                                    <tr v-for="alert in priority_alerts" :key="alert.id">
+                                        <td class="px-3 py-2.5 font-mono text-xs font-semibold">
+                                            <Link
+                                                :href="`/blood-units/${alert.id}`"
+                                                class="text-red-700 hover:underline"
+                                            >
+                                                {{ alert.bag_number }}
+                                            </Link>
+                                        </td>
+                                        <td class="px-3 py-2.5 text-xs font-semibold text-zinc-900">
+                                            {{ alert.blood_group_label }} · {{ alert.component_code }}
+                                        </td>
+                                        <td class="px-3 py-2.5 text-xs text-zinc-700">
+                                            <p>Retur: {{ formatDate(alert.return_due_date) }}</p>
+                                            <p class="text-zinc-500">Exp: {{ formatTimestamp(alert.expires_at) }}</p>
+                                        </td>
+                                        <td class="px-3 py-2.5">
+                                            <span
+                                                class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium"
+                                                :class="alertBadge(alert.alert_kind).cls"
+                                            >
+                                                {{ alertBadge(alert.alert_kind).label }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <section class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
+                        <h2 class="mb-4 text-base font-semibold text-zinc-900">Aktivitas Mutasi Stok Terbaru</h2>
+                        <div class="table-wrapper">
+                            <table class="w-full min-w-[30rem] border-collapse text-left text-sm">
+                                <thead
+                                    class="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold text-zinc-600 uppercase"
+                                >
+                                    <tr>
+                                        <th class="px-3 py-2.5">Waktu</th>
+                                        <th class="px-3 py-2.5">Kantong</th>
+                                        <th class="px-3 py-2.5">Aksi</th>
+                                        <th class="px-3 py-2.5">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody v-if="recent_movements.length === 0">
+                                    <tr>
+                                        <td colspan="4" class="px-3 py-8 text-center text-xs text-zinc-500">
+                                            Belum ada aktivitas mutasi stok darah.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                                <tbody v-else class="divide-y divide-zinc-200">
+                                    <tr v-for="m in recent_movements" :key="m.id">
+                                        <td class="px-3 py-2.5 text-xs text-zinc-600">
+                                            {{ formatTimestamp(m.occurred_at) }}
+                                        </td>
+                                        <td class="px-3 py-2.5 font-mono text-xs font-semibold">
+                                            <Link
+                                                :href="`/blood-units/${m.blood_unit_id}`"
+                                                class="text-red-700 hover:underline"
+                                            >
+                                                {{ m.bag_number }}
+                                            </Link>
+                                            <span class="ml-1 font-sans text-zinc-700"
+                                                >({{ m.blood_group_label }})</span
+                                            >
+                                        </td>
+                                        <td class="px-3 py-2.5 text-xs text-zinc-800">
+                                            {{ MOVEMENT_ACTION_LABELS[m.action_type] }}
+                                        </td>
+                                        <td class="px-3 py-2.5">
+                                            <span
+                                                class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium"
+                                                :class="getBloodUnitStatusMeta(m.to_status).badgeClass"
+                                            >
+                                                {{ getBloodUnitStatusMeta(m.to_status).label }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            </template>
+
+            <section v-else class="rounded-2xl border border-zinc-200 bg-white p-6 text-sm text-zinc-600 shadow-xs">
+                <p class="font-semibold text-zinc-900">Ringkasan stok darah tidak tersedia untuk akun Anda.</p>
+                <p class="mt-1">
+                    Hubungi administrator BDRS jika Anda memerlukan izin <code class="font-mono">blood_units.view</code>
+                    untuk melihat metrik inventaris dan peringatan stok.
+                </p>
+            </section>
         </div>
     </AppLayout>
 </template>

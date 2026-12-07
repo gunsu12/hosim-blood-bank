@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import AppButton from '@/components/AppButton.vue';
 import AppSkeleton from '@/components/AppSkeleton.vue';
 import { useAuth } from '@/composables/useAuth';
 import AppLayout from '@/layouts/AppLayout.vue';
-import type { Paginated, Supplier, SupplierFilters } from '@/types';
+import { getSupplierTypeMeta, SUPPLIER_TYPE_OPTIONS } from '@/lib/supplierTypes';
+import type { Paginated, Supplier, SupplierFilters, SupplierType } from '@/types';
 
 const props = defineProps<{
     suppliers: Paginated<Supplier>;
@@ -16,21 +17,30 @@ const props = defineProps<{
 const { can } = useAuth();
 
 const searchQuery = ref(props.filters.search ?? '');
+const supplierTypeFilter = ref<SupplierType | ''>(props.filters.supplier_type ?? '');
 const isLoadingList = ref(false);
 const pendingDelete = ref<Supplier | null>(null);
 const deleting = ref(false);
 const deleteDialogRef = ref<HTMLDialogElement | null>(null);
 
+const hasActiveFilter = computed(() => Boolean(props.filters.search || props.filters.supplier_type));
+
 watch(
-    () => props.filters.search,
+    () => props.filters,
     (value) => {
-        searchQuery.value = value ?? '';
+        searchQuery.value = value.search ?? '';
+        supplierTypeFilter.value = value.supplier_type ?? '';
     },
+    { deep: true },
 );
 
 function submitSearch() {
+    const query: Record<string, string> = {};
     const trimmed = searchQuery.value.trim();
-    router.get('/suppliers', trimmed ? { search: trimmed } : {}, {
+    if (trimmed) query.search = trimmed;
+    if (supplierTypeFilter.value) query.supplier_type = supplierTypeFilter.value;
+
+    router.get('/suppliers', query, {
         preserveState: true,
         replace: true,
     });
@@ -160,24 +170,44 @@ onUnmounted(() => {
                             class="flex flex-col gap-3 sm:flex-row sm:items-center"
                             @submit.prevent="submitSearch"
                         >
-                            <label for="supplier-search" class="sr-only">Cari asal darah</label>
-                            <input
-                                id="supplier-search"
-                                v-model="searchQuery"
-                                name="search"
-                                type="search"
-                                spellcheck="false"
-                                autocapitalize="none"
-                                autocorrect="off"
-                                enterkeyhint="search"
-                                maxlength="100"
-                                placeholder="Cari nama, lokasi, nomor PKS, alamat, atau contact person..."
-                                class="block min-h-11 w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-base text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:max-w-md"
-                            />
+                            <div class="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
+                                <label for="supplier-search" class="sr-only">Cari asal darah</label>
+                                <input
+                                    id="supplier-search"
+                                    v-model="searchQuery"
+                                    name="search"
+                                    type="search"
+                                    spellcheck="false"
+                                    autocapitalize="none"
+                                    autocorrect="off"
+                                    enterkeyhint="search"
+                                    maxlength="100"
+                                    placeholder="Cari nama, kode FIN, lokasi, nomor PKS, atau kontak..."
+                                    class="block min-h-11 w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-base text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:max-w-md"
+                                />
+                                <label for="supplier-filter-type" class="sr-only">Filter jenis penyedia</label>
+                                <select
+                                    id="supplier-filter-type"
+                                    v-model="supplierTypeFilter"
+                                    name="supplier_type"
+                                    class="block min-h-11 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:w-48"
+                                >
+                                    <option value="">Semua Jenis</option>
+                                    <option
+                                        v-for="option in SUPPLIER_TYPE_OPTIONS"
+                                        :key="option.value"
+                                        :value="option.value"
+                                    >
+                                        {{ option.label }}
+                                    </option>
+                                </select>
+                            </div>
                             <div class="flex items-center gap-2">
-                                <AppButton type="submit" variant="secondary" :loading="isLoadingList">Cari</AppButton>
+                                <AppButton type="submit" variant="secondary" :loading="isLoadingList"
+                                    >Terapkan</AppButton
+                                >
                                 <Link
-                                    v-if="filters.search"
+                                    v-if="hasActiveFilter"
                                     href="/suppliers"
                                     class="inline-flex min-h-11 items-center justify-center rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700"
                                 >
@@ -218,21 +248,21 @@ onUnmounted(() => {
                 >
                     <p class="text-sm font-medium text-zinc-800">
                         {{
-                            filters.search
-                                ? `Tidak ada data asal darah yang cocok dengan "${filters.search}".`
+                            hasActiveFilter
+                                ? 'Tidak ada data asal darah yang sesuai dengan filter saat ini.'
                                 : 'Belum ada data asal darah yang tercatat.'
                         }}
                     </p>
                     <p class="mt-1 text-xs text-zinc-600">
                         {{
-                            filters.search
+                            hasActiveFilter
                                 ? 'Coba ubah kata kunci pencarian atau reset filter.'
                                 : 'Mulai dengan menambahkan instansi atau unit penyedia darah.'
                         }}
                     </p>
                     <div class="mt-5 flex justify-center gap-3">
                         <Link
-                            v-if="filters.search"
+                            v-if="hasActiveFilter"
                             href="/suppliers"
                             class="inline-flex min-h-11 items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700"
                         >
@@ -303,12 +333,26 @@ onUnmounted(() => {
                         <tbody v-else class="divide-y divide-zinc-200">
                             <tr v-for="supplier in suppliers.data" :key="supplier.uuid" class="hover:bg-zinc-50/70">
                                 <th scope="row" class="px-4 py-3.5 align-top font-semibold text-zinc-900">
-                                    <Link
-                                        :href="`/suppliers/${supplier.uuid}`"
-                                        class="text-zinc-900 underline-offset-4 hover:text-red-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <Link
+                                            :href="`/suppliers/${supplier.uuid}`"
+                                            class="text-zinc-900 underline-offset-4 hover:text-red-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                                        >
+                                            {{ supplier.name }}
+                                        </Link>
+                                        <span
+                                            class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium"
+                                            :class="getSupplierTypeMeta(supplier.supplier_type).badgeClass"
+                                        >
+                                            {{ getSupplierTypeMeta(supplier.supplier_type).label }}
+                                        </span>
+                                    </div>
+                                    <p
+                                        v-if="supplier.facility_code"
+                                        class="mt-0.5 font-mono text-[11px] font-medium text-zinc-600"
                                     >
-                                        {{ supplier.name }}
-                                    </Link>
+                                        FIN: {{ supplier.facility_code }}
+                                    </p>
                                     <p class="mt-0.5 line-clamp-2 max-w-xs text-xs font-normal text-zinc-600">
                                         {{ supplier.addresses }}
                                     </p>
@@ -349,6 +393,9 @@ onUnmounted(() => {
                                         class="mt-1 font-mono text-xs text-zinc-700"
                                     >
                                         PKS: {{ supplier.pks_number }}
+                                    </p>
+                                    <p v-if="supplier.default_retention_days" class="mt-0.5 text-xs text-zinc-600">
+                                        Retur maks {{ supplier.default_retention_days }} hari
                                     </p>
                                 </td>
                                 <td class="px-4 py-3.5 align-top text-zinc-700">

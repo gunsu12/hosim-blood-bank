@@ -1,24 +1,35 @@
 use laravel::auth::Authenticated;
-use laravel::db;
+use laravel::db::{self, col};
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
-use laravel::validation::{ValidatesRequest, invalid};
+use laravel::str::Uuid;
+use laravel::time::civil::Date;
+use laravel::validation::{Rule, Rules, ValidatesRequest, invalid};
 use serde::Serialize;
 
-use crate::models::{AdministrativeRegion, HierarchyError, Supplier, SupplierPolicy, User, ValidatedRegionHierarchy};
+use crate::models::{
+    AdministrativeRegion, BloodReceipt, BloodUnit, HierarchyError, Supplier, SupplierPolicy, SupplierType, User,
+    ValidatedRegionHierarchy,
+};
 
 #[laravel::query]
 #[derive(Serialize)]
 pub struct SupplierFilters {
     #[validate(max_length(100))]
     pub search: Option<String>,
+    pub supplier_type: Option<SupplierType>,
 }
 
 #[laravel::input(fills = Supplier)]
 pub struct SupplierInput {
     #[validate(required, max_length(255))]
     pub name: String,
+    #[transform(uppercase)]
+    #[validate(max_length(32), regex(r"\A[A-Z0-9\-_]+\z"))]
+    pub facility_code: Option<String>,
+    #[serde(default)]
+    pub supplier_type: SupplierType,
     #[fill(skip)]
     #[validate(required, digits(2))]
     pub province_code: String,
@@ -62,6 +73,14 @@ pub struct SupplierInput {
     #[fill(skip)]
     #[validate(required_if_accepted(is_active), max_length(100))]
     pub pks_number: Option<String>,
+    #[fill(skip)]
+    pub pks_valid_until: Option<Date>,
+    #[validate(min_value(1), max_value(365))]
+    pub default_retention_days: Option<i32>,
+    #[validate(min_value(1), max_value(365))]
+    pub default_return_before_expiry_days: Option<i32>,
+    #[validate(max_length(1000))]
+    pub return_policy_notes: Option<String>,
 }
 
 impl ValidatesRequest for SupplierInput {
@@ -75,6 +94,18 @@ impl ValidatesRequest for SupplierInput {
 
         Ok(true)
     }
+
+    async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        if request.route("supplier").is_some() {
+            let supplier: Supplier = request.model("supplier").await?;
+            return Ok(rules.field(
+                "facility_code",
+                [Rule::unique(Supplier::facility_code).filter(Supplier::uuid.ne(supplier.uuid))],
+            ));
+        }
+
+        Ok(rules.field("facility_code", [Rule::unique(Supplier::facility_code)]))
+    }
 }
 
 pub async fn index(
@@ -85,12 +116,18 @@ pub async fn index(
     let suppliers = Supplier::query()
         .filter(filters.search.as_deref().map(|search| {
             Supplier::name.contains(search)
+                | Supplier::facility_code.contains(search)
                 | Supplier::location.contains(search)
                 | Supplier::addresses.contains(search)
                 | Supplier::contact_person.contains(search)
                 | Supplier::village_code.starts_with(search)
                 | Supplier::pks_number.contains(search)
         }))
+        .filter(
+            filters
+                .supplier_type
+                .map(|supplier_type| Supplier::supplier_type.eq(supplier_type)),
+        )
         .order_by(Supplier::created_at.desc())
         .order_by(Supplier::uuid.desc())
         .paginate(10)
@@ -118,6 +155,7 @@ pub async fn store(Valid(input): Valid<SupplierInput>) -> laravel::Result<Redire
         let rt = pad_rt_rw(input.rt.as_deref());
         let rw = pad_rt_rw(input.rw.as_deref());
         let pks_number = input.is_active.then(|| input.pks_number.clone()).flatten();
+        let pks_valid_until = input.is_active.then_some(input.pks_valid_until).flatten();
         let province_code = input.province_code.clone();
         let city_code = input.city_code.clone();
         let district_code = input.district_code.clone();
@@ -133,6 +171,7 @@ pub async fn store(Valid(input): Valid<SupplierInput>) -> laravel::Result<Redire
             rt,
             rw,
             pks_number,
+            pks_valid_until,
             ..input
         })
         .await
@@ -194,6 +233,7 @@ pub async fn update(mut supplier: Supplier, Valid(input): Valid<SupplierInput>) 
         let rt = pad_rt_rw(input.rt.as_deref());
         let rw = pad_rt_rw(input.rw.as_deref());
         let pks_number = input.is_active.then(|| input.pks_number.clone()).flatten();
+        let pks_valid_until = input.is_active.then_some(input.pks_valid_until).flatten();
         let province_code = input.province_code.clone();
         let city_code = input.city_code.clone();
         let district_code = input.district_code.clone();
@@ -209,6 +249,7 @@ pub async fn update(mut supplier: Supplier, Valid(input): Valid<SupplierInput>) 
             rt,
             rw,
             pks_number,
+            pks_valid_until,
             ..input
         })
         .await?;
@@ -230,7 +271,42 @@ pub async fn destroy(Authenticated(user): Authenticated<User>, supplier: Supplie
 
     let name = supplier.name.clone();
 
-    supplier.delete().await?;
+    let blocked_counts = db::transaction(async |_| {
+        db::table("suppliers")
+            .filter(col("uuid").eq(supplier.uuid))
+            .lock_for_update()
+            .value::<Uuid>("uuid")
+            .await?
+            .or_abort(404)?;
+
+        let receipts_count: u64 = BloodReceipt::query()
+            .filter(BloodReceipt::supplier_uuid.eq(supplier.uuid))
+            .count()
+            .await?;
+        let units_count: u64 = BloodUnit::query()
+            .filter(BloodUnit::supplier_uuid.eq(supplier.uuid))
+            .count()
+            .await?;
+
+        if receipts_count > 0 || units_count > 0 {
+            return Ok::<Option<(u64, u64)>, laravel::Error>(Some((receipts_count, units_count)));
+        }
+
+        let locked = Supplier::find_or_fail(supplier.uuid).await?;
+        locked.delete().await?;
+        Ok(None)
+    })
+    .await?;
+
+    if let Some((receipts_count, units_count)) = blocked_counts {
+        inertia::flash(
+            "error",
+            format!(
+                "Data asal darah \"{name}\" tidak dapat dihapus karena masih terhubung dengan {receipts_count} dokumen penerimaan dan {units_count} kantong darah."
+            ),
+        )?;
+        return Ok(Redirect::back());
+    }
 
     inertia::flash("toast", format!("Data asal darah \"{name}\" berhasil dihapus."))?;
 

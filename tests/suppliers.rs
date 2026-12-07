@@ -1,7 +1,7 @@
 use app::actions::import_regions::{import_regions, parse_kodepos_sql, parse_wilayah_sql};
 use app::actions::seed_rbac::{assign_role_to_user, seed_rbac};
 use app::http::handlers::{sessions, suppliers};
-use app::models::{AdministrativeRegionPolicy, Role, Supplier, SupplierPolicy, User};
+use app::models::{AdministrativeRegionPolicy, BloodUnit, Role, Supplier, SupplierPolicy, User};
 use laravel::auth::Authorizable;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -537,6 +537,142 @@ async fn policies_authorize_authenticated_users_for_supplier_and_region_abilitie
     assert!(user.can(SupplierPolicy::view, &supplier).await?);
     assert!(user.can(SupplierPolicy::update, &supplier).await?);
     assert!(user.can(SupplierPolicy::delete, &supplier).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn suppliers_store_pks_return_policy_facility_code_and_enforce_uniqueness(
+    app: Application,
+) -> laravel::Result<()> {
+    let user = super_admin_user().await?;
+    seed_sample_regions().await?;
+
+    app.post("/suppliers")
+        .from("/suppliers/create")
+        .acting_as(&user)
+        .form([
+            ("name", "UTD PMI DKI Jakarta"),
+            ("facility_code", "w3601"),
+            ("supplier_type", "utd_pmi"),
+            ("province_code", "31"),
+            ("city_code", "3171"),
+            ("district_code", "317104"),
+            ("village_code", "3171041001"),
+            ("addresses", "Jl. Kramat Raya No. 47"),
+            ("is_active", "true"),
+            ("pks_number", "001/PKS-DKI/2026"),
+            ("pks_valid_until", "2027-12-31"),
+            ("default_retention_days", "7"),
+            ("default_return_before_expiry_days", "10"),
+            ("return_policy_notes", "Retur maksimal 7 hari dengan bukti log suhu."),
+        ])
+        .await
+        .assert_redirect_to(route!(suppliers::index)?);
+
+    let created = Supplier::query()
+        .filter(Supplier::facility_code.eq("W3601"))
+        .first()
+        .await?
+        .expect("supplier should exist with uppercased facility_code");
+    assert_eq!(created.default_retention_days, Some(7));
+    assert_eq!(created.default_return_before_expiry_days, Some(10));
+    assert_eq!(
+        created.pks_valid_until.map(|d| d.to_string()).as_deref(),
+        Some("2027-12-31")
+    );
+    assert_eq!(
+        created.return_policy_notes.as_deref(),
+        Some("Retur maksimal 7 hari dengan bukti log suhu.")
+    );
+
+    app.post("/suppliers")
+        .from("/suppliers/create")
+        .acting_as(&user)
+        .form([
+            ("name", "UTD Duplikat FIN"),
+            ("facility_code", "W3601"),
+            ("supplier_type", "utd_pmi"),
+            ("province_code", "31"),
+            ("city_code", "3171"),
+            ("district_code", "317104"),
+            ("village_code", "3171041001"),
+            ("addresses", "Jl. Contoh"),
+            ("is_active", "false"),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["facility_code"]);
+
+    // Updating the same supplier while keeping its facility_code and switching inactive clears PKS validity.
+    app.put(&route!(suppliers::update, &created)?)
+        .from(&route!(suppliers::edit, &created)?)
+        .acting_as(&user)
+        .form([
+            ("name", "UTD PMI DKI Jakarta"),
+            ("facility_code", "W3601"),
+            ("supplier_type", "utd_rs"),
+            ("province_code", "31"),
+            ("city_code", "3171"),
+            ("district_code", "317104"),
+            ("village_code", "3171041001"),
+            ("addresses", "Jl. Kramat Raya No. 47"),
+            ("is_active", "false"),
+            ("pks_number", "SHOULD_CLEAR"),
+            ("pks_valid_until", "2027-12-31"),
+        ])
+        .await
+        .assert_redirect_to(route!(suppliers::show, &created)?);
+
+    let updated = Supplier::find_or_fail(created.uuid).await?;
+    assert!(!updated.is_active);
+    assert!(updated.pks_number.is_none());
+    assert!(updated.pks_valid_until.is_none());
+
+    // Multiple suppliers without facility_code should succeed cleanly.
+    for idx in 1..=2 {
+        app.post("/suppliers")
+            .acting_as(&user)
+            .form([
+                ("name", format!("BDRS Mitra {idx}").as_str()),
+                ("facility_code", ""),
+                ("supplier_type", "bdrs_partner"),
+                ("province_code", "31"),
+                ("city_code", "3171"),
+                ("district_code", "317104"),
+                ("village_code", "3171041001"),
+                ("addresses", "Jl. Mitra"),
+                ("is_active", "false"),
+            ])
+            .await
+            .assert_redirect_to(route!(suppliers::index)?);
+    }
+
+    app.get("/suppliers?supplier_type=bdrs_partner")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("suppliers.data", 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn referenced_supplier_cannot_be_deleted(app: Application) -> laravel::Result<()> {
+    let user = super_admin_user().await?;
+    let supplier = Supplier::factory().minimal().create().await?;
+    create!(BloodUnit::factory() {
+        supplier: &supplier,
+    })
+    .await?;
+
+    app.delete(&route!(suppliers::destroy, &supplier)?)
+        .from(&route!(suppliers::show, &supplier)?)
+        .acting_as(&user)
+        .await
+        .assert_redirect_to(route!(suppliers::show, &supplier)?);
+
+    app.assert_model_exists(&supplier).await;
 
     Ok(())
 }

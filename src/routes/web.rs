@@ -4,8 +4,9 @@ use laravel::prelude::*;
 use laravel::routing::resource;
 
 use crate::http::handlers::{
-    administrative_regions, dashboard, locations, registered_users, roles, sessions, storages, suppliers, users,
-    welcome,
+    administrative_regions, blood_components, blood_receipt_verifications, blood_receipts, blood_unit_moves,
+    blood_unit_statuses, blood_units, dashboard, locations, registered_users, roles, sessions, storages, suppliers,
+    system_settings, users, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -25,6 +26,17 @@ pub fn routes(route: &mut Router) {
         resource!(suppliers);
         resource!(locations);
         resource!(storages);
+        resource!(blood_components);
+        resource!(blood_receipts);
+        route.post(
+            "/blood-receipts/{blood_receipt}/verifications",
+            blood_receipt_verifications::store,
+        );
+        resource!(blood_units);
+        route.post("/blood-units/{blood_unit}/moves", blood_unit_moves::store);
+        route.post("/blood-units/{blood_unit}/statuses", blood_unit_statuses::store);
+        route.get("/settings", system_settings::edit);
+        route.put("/settings", system_settings::update);
         resource!(roles);
         resource!(users);
     });

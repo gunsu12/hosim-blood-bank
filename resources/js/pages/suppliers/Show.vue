@@ -6,6 +6,7 @@ import AppButton from '@/components/AppButton.vue';
 import AppSkeleton from '@/components/AppSkeleton.vue';
 import { useAuth } from '@/composables/useAuth';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { getSupplierTypeMeta } from '@/lib/supplierTypes';
 import type { RegionHierarchy, Supplier } from '@/types';
 
 const props = defineProps<{
@@ -14,6 +15,7 @@ const props = defineProps<{
 }>();
 
 const { can } = useAuth();
+const typeMeta = computed(() => getSupplierTypeMeta(props.supplier.supplier_type));
 
 const deleting = ref(false);
 const isLoadingPage = ref(false);
@@ -51,6 +53,13 @@ function formatTimestamp(raw: string): string {
         dateStyle: 'medium',
         timeStyle: 'short',
     });
+}
+
+function formatDate(raw: string | null): string {
+    if (!raw) return '—';
+    const date = new Date(`${raw}T00:00:00`);
+    if (Number.isNaN(date.getTime())) return raw;
+    return date.toLocaleDateString('id-ID', { dateStyle: 'medium' });
 }
 
 function openDeleteDialog() {
@@ -225,6 +234,25 @@ onUnmounted(() => {
                                 <dt class="text-xs font-medium text-zinc-500">Nama Asal Darah</dt>
                                 <dd class="mt-0.5 font-medium text-zinc-900">{{ supplier.name }}</dd>
                             </div>
+                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div>
+                                    <dt class="text-xs font-medium text-zinc-500">Jenis Penyedia</dt>
+                                    <dd class="mt-1">
+                                        <span
+                                            class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
+                                            :class="typeMeta.badgeClass"
+                                        >
+                                            {{ typeMeta.label }}
+                                        </span>
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs font-medium text-zinc-500">Kode Fasilitas / FIN</dt>
+                                    <dd class="mt-1 font-mono text-xs text-zinc-900">
+                                        {{ supplier.facility_code ?? '—' }}
+                                    </dd>
+                                </div>
+                            </div>
                             <div>
                                 <dt class="text-xs font-medium text-zinc-500">Lokasi / Wilayah</dt>
                                 <dd class="mt-0.5 text-zinc-900">{{ supplier.location }}</dd>
@@ -258,6 +286,12 @@ onUnmounted(() => {
                                     <dt class="text-xs font-medium text-zinc-500">Nomor PKS</dt>
                                     <dd class="mt-1 font-mono text-xs text-zinc-900">
                                         {{ supplier.is_active && supplier.pks_number ? supplier.pks_number : '—' }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs font-medium text-zinc-500">Masa Berlaku PKS</dt>
+                                    <dd class="mt-1 text-zinc-900">
+                                        {{ supplier.is_active ? formatDate(supplier.pks_valid_until) : '—' }}
                                     </dd>
                                 </div>
                             </div>
@@ -312,6 +346,40 @@ onUnmounted(() => {
                         </dl>
                     </section>
                 </div>
+
+                <section class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
+                    <h2 class="border-b border-zinc-200 pb-3 text-base font-semibold text-zinc-900">
+                        Kebijakan Retur &amp; Rotasi Stok PKS
+                    </h2>
+                    <dl class="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+                        <div>
+                            <dt class="text-xs font-medium text-zinc-500">Batas Lama Tinggal Default</dt>
+                            <dd class="mt-0.5 font-medium text-zinc-900">
+                                {{
+                                    supplier.default_retention_days
+                                        ? `${supplier.default_retention_days} hari sejak diterima`
+                                        : '—'
+                                }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-medium text-zinc-500">Minimal Sisa Umur Sebelum Kedaluwarsa</dt>
+                            <dd class="mt-0.5 font-medium text-zinc-900">
+                                {{
+                                    supplier.default_return_before_expiry_days
+                                        ? `${supplier.default_return_before_expiry_days} hari sebelum kedaluwarsa`
+                                        : '—'
+                                }}
+                            </dd>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <dt class="text-xs font-medium text-zinc-500">Catatan Ketentuan Retur</dt>
+                            <dd class="mt-0.5 whitespace-pre-line text-zinc-900">
+                                {{ supplier.return_policy_notes ?? '—' }}
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
 
                 <section class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs">
                     <div

@@ -17,13 +17,13 @@ async fn user_with_roles(role_slugs: &[&str]) -> laravel::Result<User> {
 #[laravel::test]
 async fn seed_rbac_is_idempotent_and_populates_default_roles_and_permissions(app: Application) -> laravel::Result<()> {
     let first = seed_rbac().await?;
-    assert_eq!(first.permissions, 21);
+    assert_eq!(first.permissions, 37);
     assert_eq!(first.roles, 4);
 
     let second = seed_rbac().await?;
     assert_eq!(second, first);
 
-    app.assert_database_count("permissions", 21).await;
+    app.assert_database_count("permissions", 37).await;
     app.assert_database_count("roles", 4).await;
 
     let super_admin = Role::query()
@@ -101,6 +101,10 @@ async fn rbac_enforces_granular_permissions_across_resources(app: Application) -
         "/suppliers",
         "/locations",
         "/storages",
+        "/blood-components",
+        "/blood-receipts",
+        "/blood-units",
+        "/settings",
         "/administrative-regions",
         "/roles",
         "/users",
@@ -111,11 +115,27 @@ async fn rbac_enforces_granular_permissions_across_resources(app: Application) -
     app.get("/suppliers").acting_as(&viewer).await.assert_ok();
     app.get("/locations").acting_as(&viewer).await.assert_ok();
     app.get("/storages").acting_as(&viewer).await.assert_ok();
+    app.get("/blood-components").acting_as(&viewer).await.assert_ok();
+    app.get("/blood-receipts").acting_as(&viewer).await.assert_ok();
+    app.get("/blood-units").acting_as(&viewer).await.assert_ok();
+    app.get("/settings").acting_as(&viewer).await.assert_forbidden();
     app.get("/administrative-regions").acting_as(&viewer).await.assert_ok();
 
     app.get("/suppliers/create").acting_as(&viewer).await.assert_forbidden();
     app.get("/locations/create").acting_as(&viewer).await.assert_forbidden();
     app.get("/storages/create").acting_as(&viewer).await.assert_forbidden();
+    app.get("/blood-components/create")
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
+    app.get("/blood-receipts/create")
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
+    app.get("/blood-units/create")
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
     app.get("/roles").acting_as(&viewer).await.assert_forbidden();
     app.get("/users").acting_as(&viewer).await.assert_forbidden();
     app.post("/locations")
@@ -181,7 +201,7 @@ async fn guests_and_role_crud_respect_policies_uniqueness_and_protections(app: A
         .assert_ok()
         .assert_inertia()
         .component("roles/Create")
-        .has_count("permissions", 21);
+        .has_count("permissions", 37);
 
     app.post("/roles")
         .from("/roles/create")
@@ -369,7 +389,7 @@ async fn inertia_shares_rbac_roles_and_permissions(app: Application) -> laravel:
         .equals("auth.is_super_admin", false)
         .has_count("auth.roles", 1)
         .equals("auth.roles.0", "operator")
-        .has_count("auth.permissions", 9);
+        .has_count("auth.permissions", 20);
 
     Ok(())
 }

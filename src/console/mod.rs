@@ -1,3 +1,4 @@
+mod blood_components;
 mod inspire;
 mod rbac;
 mod regions;
